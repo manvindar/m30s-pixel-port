@@ -1,9 +1,9 @@
 import struct
 import unittest
-from patch_budget_watchers import BTI_C, METHODS, SIGNATURE, patch
+from patch_budget_watchers import BTI_C, METHODS, SIGNATURE, SIGNATURE_B5, patch
 
 
-def fixture(separate_target=False, duplicate=False, wrong_signature=False):
+def fixture(separate_target=False, duplicate=False, wrong_signature=False, b5=False):
     data = bytearray(0x1000)
     data[:6] = b'\x7fELF\x02\x01'
     struct.pack_into('<HH', data, 16, 3, 183)
@@ -20,11 +20,11 @@ def fixture(separate_target=False, duplicate=False, wrong_signature=False):
         # Package is distant from process, as in the real hot/cold code layout.
         function = 0x300 if kind == 1 else 0x200
         target = 0x240 if not (separate_target and kind == 1) else 0x260
-        instruction = function + 4
-        branch = 0x14000000 | (((target - (instruction + 8)) // 4) & 0x3ffffff)
-        struct.pack_into('<IIII', data, function, BTI_C, 0xaa0203e1, 0x52800002 | (kind << 5), branch)
+        head = (0xaa0203e1, 0xaa0303e2, 0x52800003 | (kind << 5)) if b5 else (0xaa0203e1, 0x52800002 | (kind << 5))
+        branch = 0x14000000 | (((target - (function + 4 + 4 * len(head))) // 4) & 0x3ffffff)
+        struct.pack_into('<%dI' % (len(head) + 2), data, function, BTI_C, *head, branch)
         signature_offset = 0x500
-        signature = ('wrong' if wrong_signature else SIGNATURE).encode() + b'\0'
+        signature = ('wrong' if wrong_signature else SIGNATURE_B5 if b5 else SIGNATURE).encode() + b'\0'
         data[signature_offset:signature_offset + len(signature)] = signature
         struct.pack_into('<QQQ', data, 0x600 + i * 24, 0x1000 + name_offset, 0x1000 + signature_offset, 0x1000 + function)
     if duplicate:
@@ -45,6 +45,13 @@ class BudgetWatcherTests(unittest.TestCase):
             self.assertEqual(struct.unpack_from('<III', output, offset + 4), (0xd2800020, 0xd65f03c0, 0xd503201f))
         changed = {i for i, (a, b) in enumerate(zip(source, output)) if a != b}
         self.assertTrue(changed <= set(range(0x204, 0x210)) | set(range(0x304, 0x310)))
+
+    def test_beta5_signature_and_trampoline(self):
+        source = fixture(b5=True); output, records = patch(source)
+        self.assertEqual({r['signature'] for r in records}, {SIGNATURE_B5})
+        for offset in (0x200, 0x300):
+            self.assertEqual(struct.unpack_from('<III', output, offset + 4), (0xd2800020, 0xd65f03c0, 0xd503201f))
+            self.assertEqual(output[offset + 16:offset + 20], source[offset + 16:offset + 20])
 
     def test_different_registration_targets_rejected(self):
         with self.assertRaisesRegex(ValueError, 'one unique registration routine'):

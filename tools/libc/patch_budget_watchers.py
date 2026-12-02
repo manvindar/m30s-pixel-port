@@ -10,6 +10,11 @@ import struct
 import sys
 
 SIGNATURE = '(Landroid/app/MemoryBudgetManager$OnOverBudgetListener;)J'
+# Beta 5 (DP11.261109.008) added a MessageQueue and a boolean; the trampoline shifts the queue and listener down and passes the kind in w3
+SIGNATURE_B5 = '(Landroid/os/MessageQueue;Landroid/app/MemoryBudgetManager$OnOverBudgetListener;Z)J'
+# signature -> words the trampoline runs before its tail branch, per watcher kind
+TRAMPOLINES = {SIGNATURE: lambda kind: (0xaa0203e1, 0x52800002 | (kind << 5)),
+               SIGNATURE_B5: lambda kind: (0xaa0203e1, 0xaa0303e2, 0x52800003 | (kind << 5))}
 METHODS = {'nativeRegisterPackageBudgetWatcher': 1, 'nativeRegisterProcessBudgetWatcher': 2}
 BTI_C = 0xd503245f
 
@@ -73,10 +78,11 @@ class Elf64:
             try:
                 if self.string(name) != method:
                     continue
-                if self.string(signature) != SIGNATURE:
+                found = self.string(signature)
+                if found not in TRAMPOLINES:
                     raise ValueError('Budget watcher JNI signature changed')
                 self.offset(function, 16, executable=True)
-                entries.append((cursor, function))
+                entries.append((cursor, function, found))
             except (UnicodeDecodeError, ValueError) as error:
                 if str(error) == 'Budget watcher JNI signature changed':
                     raise
@@ -90,20 +96,21 @@ def patch(data):
     image = Elf64(data)
     records = []
     for method, kind in METHODS.items():
-        entry, function = image.registration(method)
+        entry, function, signature = image.registration(method)
         offset = image.offset(function, 16, executable=True)
         bti = struct.unpack_from('<I', data, offset)[0] == BTI_C
         if bti:
             offset += 4
-        move_arg, move_kind, branch = struct.unpack_from('<III', data, offset)
-        if move_arg != 0xaa0203e1 or move_kind != 0x52800002 | (kind << 5) or branch >> 26 != 5:
+        expected = TRAMPOLINES[signature](kind)
+        *head, branch = struct.unpack_from('<%dI' % (len(expected) + 1), data, offset)
+        if tuple(head) != expected or branch >> 26 != 5:
             raise ValueError('Registered watcher trampoline instruction sequence changed')
         immediate = branch & 0x3ffffff
         if immediate & (1 << 25):
             immediate -= 1 << 26
-        target = image.address(offset + 8) + immediate * 4
+        target = image.address(offset + 4 * len(expected)) + immediate * 4
         image.offset(target, 4, executable=True)
-        records.append({'method': method, 'signature': SIGNATURE,
+        records.append({'method': method, 'signature': signature,
                         'registration_address': hex(image.address(entry)), 'function_address': hex(function),
                         'patch_offset': offset, 'bti_preserved': bti, 'register_target': hex(target)})
     if records[0]['register_target'] != records[1]['register_target'] or records[0]['patch_offset'] == records[1]['patch_offset']:
