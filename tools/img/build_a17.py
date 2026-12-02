@@ -388,8 +388,10 @@ for n in sorted(os.listdir(cl + '/lib64')):
 for lib, classes in (('audioflinger-aidl-cpp.so', 'BpAudioTrack,BpMmapStream'), ('audiopolicy-aidl-cpp.so', 'BpAudioPolicyService')):
     src = tmpf(lib + '.a17', cat(S, '/system/lib64/' + lib)); py('audio/fix_aidl_codes.py', src, cl + '/lib64/' + lib, wp(lib + '.p'), classes)
     if lib == 'audiopolicy-aidl-cpp.so':
-        # A17 added a `uid` argument to six policy methods (voice-call volume setVolumeIndexForGroup returned -22 against the A16 stub): the A17 client stops sending it (this repo's tools/audio)
-        run(sys.executable, '-I', os.path.join(HERE, '..', 'audio', 'patch_client_layout.py'), wp(lib + '.p'), wp(lib + '.l.p'), wp('a17.audiopolicy.client-receipt.json'))
+        # A17 client vs the A16 audioserver (this repo's tools/audio): A17 added a `uid` argument to six policy methods (call-volume setVolumeIndexForGroup returned -22)
+        # first every method to its A16 transaction number (the tablet tool left setDevicesRoleForStrategy and five more on A17 numbers: each hit another A16 method), then the uid layout
+        run(sys.executable, '-I', os.path.join(HERE, '..', 'audio', 'fix_client_codes.py'), wp(lib + '.p'), cl + '/lib64/' + lib, wp(lib + '.c.p'), wp('a17.audiopolicy.codes-receipt.json'))
+        run(sys.executable, '-I', os.path.join(HERE, '..', 'audio', 'patch_client_layout.py'), wp(lib + '.c.p'), wp(lib + '.l.p'), wp('a17.audiopolicy.client-receipt.json'))
         shutil.copyfile(wp(lib + '.l.p'), wp(lib + '.p')); A17_POLICY_LIB = wp(lib + '.p')
     replace(S, '/system/lib64/' + lib, wp(lib + '.p'))
 replace(S, '/system/bin/audioserver', cl + '/audioserver')
