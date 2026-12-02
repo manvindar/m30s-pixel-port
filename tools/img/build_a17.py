@@ -377,7 +377,11 @@ cl = wp('closure'); py('audio/a16_closure.py', a.donor, cl, E2)
 mkdir('/system/lib64/a16audio', ctx=LIB)
 for n in sorted(os.listdir(cl + '/lib64')):
     f = cl + '/lib64/' + n
-    if n == 'audiopolicy-aidl-cpp.so': py('audio/patch_server_codes.py', f, wp('a16.audiopolicy.p')); f = wp('a16.audiopolicy.p')     # transaction 115 -> getPermissionController
+    if n == 'audiopolicy-aidl-cpp.so':
+        py('audio/patch_server_codes.py', f, wp('a16.audiopolicy.p'))     # transaction 115 -> getPermissionController
+        # listAudioPorts/listAudioPatches: A17 dropped `inout Int count`; the A16 stub must take A17's request and reply layout (this repo's tools/audio, not the tablet checkout)
+        run(sys.executable, '-I', os.path.join(HERE, '..', 'audio', 'patch_server_layout.py'), wp('a16.audiopolicy.p'), wp('a16.audiopolicy.l.p'), wp('a16.audiopolicy.layout-receipt.json'))
+        f = A16_POLICY_LIB = wp('a16.audiopolicy.l.p')
     if n == 'libaudiopermission.so': py('audio/patch_audiopermission.py', f, wp('a16.audiopermission.p')); f = wp('a16.audiopermission.p')
     put(f, '/system/lib64/a16audio/' + n, '644', 0, 0, LIB)
 # Install BOTH of those patches or neither (see tools/audio/install_a16_audio.sh). A17 clients send A16's AIDL numbers:
@@ -656,17 +660,18 @@ if a.baked_oat: add_baked_oat(a.out_gapps or a.out)
 # Check the actual completed image against the exact staged fixes before cleanup.
 fixes = [('/system/etc/healthshim.jar', open(os.path.join(health, 'out', 'healthshim.jar'), 'rb').read(), '644'),
          ('/system/etc/vibratorshim.jar', open(os.path.join(vib, 'out', 'vibratorshim.jar'), 'rb').read(), '644'),
-         ('/system/etc/vintf/manifest/android.hardware.vibrator-m30s.xml', open(os.path.join(vib, 'vintf_vibrator_aidl.xml'), 'rb').read(), '644')]
+         ('/system/etc/vintf/manifest/android.hardware.vibrator-m30s.xml', open(os.path.join(vib, 'vintf_vibrator_aidl.xml'), 'rb').read(), '644'),
+         ('/system/lib64/a16audio/audiopolicy-aidl-cpp.so', open(A16_POLICY_LIB, 'rb').read(), '644', LIB)]
 if not a.no_m30s_tuner:
     fixes += [('/system/app/TabletRomTuner/TabletRomTuner.apk', open(tablet_apk, 'rb').read(), '644'),
               ('/system/bin/m30s_tunerd.sh', open(os.path.join(tuner, 'device', 'm30s_tunerd.sh'), 'rb').read(), '755'),
               ('/system/etc/init/m30s_tunerd.rc', rc_fix(os.path.join(tuner, 'device', 'm30s_tunerd.rc')).encode(), '644')]
 fix_receipt = {'status': 'complete-image-readback-pass', 'files': [], 'runtime_acceptance': False}
-for remote, expected, mode in fixes:
+for remote, expected, mode, *lctx in fixes:
     actual = cat(a.out_gapps or a.out, remote)
     assert actual == expected, 'Final M30s fix readback mismatch: ' + remote
     actual_mode, uid, gid, ctx = attrs(a.out_gapps or a.out, remote)
-    assert (actual_mode, uid, gid, ctx) == (mode, 0, 0, SYS), 'Final M30s fix attributes mismatch: ' + remote
+    assert (actual_mode, uid, gid, ctx) == (mode, 0, 0, lctx[0] if lctx else SYS), 'Final M30s fix attributes mismatch: ' + remote
     fix_receipt['files'].append({'path': remote, 'sha256': hashlib.sha256(actual).hexdigest(), 'bytes': len(actual), 'mode': mode})
 open('m30s-fixes-verification.json', 'w').write(json.dumps(fix_receipt, indent=2) + '\n')
 if not a.keep_work and not a.workdir: shutil.rmtree(W, ignore_errors=True)
