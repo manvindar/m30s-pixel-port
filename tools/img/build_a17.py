@@ -413,6 +413,15 @@ run(sys.executable, os.path.join(fp, 'make_fphal_jar.py'), fpjar, BT)
 put(fpjar, '/system/etc/m30s-fphal.jar', '644'); put(os.path.join(fp, 'fphal.sh'), '/system/bin/m30s-fphal.sh', '755'); put(os.path.join(fp, 'fphal.rc'), '/system/etc/init/05_fphal.rc', '644')
 put(os.path.join(fp, 'android.hardware.biometrics.fingerprint-m30s.xml'), '/system/etc/vintf/manifest/android.hardware.biometrics.fingerprint-m30s.xml', '644')
 put(os.path.join(fp, 'android.hardware.fingerprint.xml'), '/system/etc/permissions/android.hardware.fingerprint.xml', '644')
+# vibrator: Android 17's VibratorManagerService only looks for the AIDL IVibrator/default HAL and the Samsung vendor only has HIDL IVibrator 1.0 to 1.3 (+ ISehVibrator), so on the phone
+# `cmd vibrator_manager list` says "No vibrator found" and every haptic is ignored_unsupported. tools/vibrator (Java, app_process, like the fingerprint shim) registers
+# IVibrator/default and drives /sys/class/timed_output/vibrator/enable. Framework vintf fragment, so no vendor reflash.
+vib = os.path.join(HERE, '..', 'vibrator')
+run('sh', os.path.join(vib, 'build.sh'), env=dict(os.environ, ANDROID_HOME=os.path.abspath(os.path.join(BT, '..', '..')), BUILD_TOOLS=BT))
+put(os.path.join(vib, 'out', 'vibratorshim.jar'), '/system/etc/vibratorshim.jar', '644')
+put(os.path.join(vib, 'vibratorshim.sh'), '/system/bin/vibratorshim.sh', '755')
+put(tmpf('vibratorshim.rc', open(os.path.join(vib, 'vibratorshim.rc')).read().replace('u:r:su:s0', 'u:r:init:s0')), '/system/etc/init/vibratorshim.rc', '644')
+put(os.path.join(vib, 'vintf_vibrator_aidl.xml'), '/system/etc/vintf/manifest/android.hardware.vibrator-m30s.xml', '644')
 # init.rc starts the UART console on debuggable builds and ActivityManager then warns "Serial console enabled, performance is impacted" every boot
 rc = cat(S, '/system/etc/init/hw/init.rc').decode(); old = 'on init && property:ro.debuggable=1\n    start console\n'; assert old in rc
 replace(S, '/system/etc/init/hw/init.rc', tmpf('init.rc', rc.replace(old, '# console shell on the UART only when asked (ROM Tuner: Serial console). ActivityManager shows a performance warning whenever init.svc.console is running.\n'
@@ -645,7 +654,9 @@ def add_baked_oat(img):
     if r.returncode: sys.exit('--baked-oat: the seed does not match this image (stale seed: make a new one on a phone running this image)')
 if a.baked_oat: add_baked_oat(a.out_gapps or a.out)
 # Check the actual completed image against the exact staged fixes before cleanup.
-fixes = [('/system/etc/healthshim.jar', open(os.path.join(health, 'out', 'healthshim.jar'), 'rb').read(), '644')]
+fixes = [('/system/etc/healthshim.jar', open(os.path.join(health, 'out', 'healthshim.jar'), 'rb').read(), '644'),
+         ('/system/etc/vibratorshim.jar', open(os.path.join(vib, 'out', 'vibratorshim.jar'), 'rb').read(), '644'),
+         ('/system/etc/vintf/manifest/android.hardware.vibrator-m30s.xml', open(os.path.join(vib, 'vintf_vibrator_aidl.xml'), 'rb').read(), '644')]
 if not a.no_m30s_tuner:
     fixes += [('/system/app/TabletRomTuner/TabletRomTuner.apk', open(tablet_apk, 'rb').read(), '644'),
               ('/system/bin/m30s_tunerd.sh', open(os.path.join(tuner, 'device', 'm30s_tunerd.sh'), 'rb').read(), '755'),
