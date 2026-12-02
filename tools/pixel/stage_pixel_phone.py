@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Pixel phone (Pixel 9a "tegu") system_ext and product pieces for the GSI of the same build (DP11.261030.003), for the Galaxy M30s: SystemUI (SystemUIGoogle), Settings (SettingsGoogle), Pixel Launcher,
+"""Pixel phone (Pixel 9a "tegu") system_ext and product pieces for the GSI of the same build (DP11.261109.008), for the Galaxy M30s: SystemUI (SystemUIGoogle), Settings (SettingsGoogle), Pixel Launcher,
 wallpaper picker and live wallpapers, themes and fonts, Setup Wizard, Google apps (Dialer, Messages, Contacts, Clock, Calendar, Calculator, Files, Photos, Gboard, Google app, Wellbeing, At a Glance), Chrome with its
 WebView and the Pixel config overlays and boot animation. Adapted from the tablet's stage_pixel_tablet.py (same output layout, so build_a17.py can take it with --pixel-phone). Nothing is redistributable: run it on your own download.
 usage: stage_pixel_phone.py FACTORY.zip OUT_DIR [--keys DIR] [--build-tools DIR] [--e2fs DIR] [--images DIR]   (--only TEXT: partial run (repeatable); --images: directory that already holds the unpacked product.img and system_ext.img)
@@ -28,12 +28,12 @@ PKGS = [
     ('product', '/priv-app/SetupWizardPrebuilt_versioned', 'priv-app/SetupWizardPrebuilt'),                 # config_defaultModuleMetadataProvider of the Pixel overlay (system_server aborts without it)
     ('product', '/priv-app/PrebuiltBugle', 'priv-app/PrebuiltBugle'),                     # Messages
     ('product', '/priv-app/GoogleDialer', 'priv-app/GoogleDialer'),
-    ('product', '/priv-app/PrebuiltDeskClockGoogle_76112331', 'priv-app/PrebuiltDeskClockGoogle'),
+    ('product', '/priv-app/PrebuiltDeskClockGoogle_76120031', 'priv-app/PrebuiltDeskClockGoogle'),
     ('product', '/priv-app/FilesPrebuilt', 'priv-app/FilesPrebuilt'),
     ('product', '/priv-app/SettingsIntelligenceGooglePrebuilt', 'priv-app/SettingsIntelligenceGooglePrebuilt'),
     ('product', '/priv-app/PixelLiveWallpaperPrebuilt-27000055', 'priv-app/PixelLiveWallpaperPrebuilt'),
     ('product', '/priv-app/CustomizationBundlePrebuiltFullVersionStable', 'priv-app/CustomizationBundlePrebuilt'),    # Wallpaper & style bundles (colours, icon shapes, clock faces)
-    ('product', '/priv-app/GoogleRestorePrebuilt-v1140078', 'priv-app/GoogleRestorePrebuilt'),    # Android Switch (com.google.android.apps.restore) needs android.permission.BACKUP, so it must be a priv-app: as a Play-installed app the setup wizard stops with "Android Switch keeps stopping"
+    ('product', '/priv-app/GoogleRestorePrebuilt-v1167143', 'priv-app/GoogleRestorePrebuilt'),    # Android Switch (com.google.android.apps.restore) needs android.permission.BACKUP, so it must be a priv-app: as a Play-installed app the setup wizard stops with "Android Switch keeps stopping"
     ('product', '/priv-app/Velvet', 'priv-app/Velvet'),                                   # Google app (search bar, assistant)
     ('product', '/priv-app/DevicePersonalizationAiAiPrebuiltPixel2024', 'priv-app/DevicePersonalizationAiAiPrebuilt'),    # At a Glance
     ('product', '/priv-app/WeatherPixelPrebuilt_10008663', 'priv-app/WeatherPixelPrebuilt'),
@@ -51,7 +51,7 @@ PKGS = [
     ('product', '/app/WallpaperEmojiPrebuilt-p26-foldable-wallpaper', 'app/WallpaperEmojiPrebuilt'),
     ('product', '/app/GoogleTTS', 'app/GoogleTTS'),
     ('product', '/app/MarkupGoogle_v2', 'app/MarkupGoogle'),
-    # DP11.261030.003 ships standalone Chrome/WebView, without TrichromeLibrary.
+    # DP11.261109.008 ships standalone Chrome/WebView, without TrichromeLibrary.
     ('product', '/app/Chrome', 'app/Chrome'),
     ('product', '/app/WebViewGoogle', 'app/WebViewGoogle'),
     # Play services, Play Store and the Services Framework come from MindTheGapps (build with --gapps): on the Pixel com.google.android.gms is a system APEX
