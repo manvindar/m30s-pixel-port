@@ -4,7 +4,7 @@ Static patch evidence is not controller or pairing runtime verification.
 """
 import hashlib,json,struct,sys
 from pathlib import Path
-SPEC=json.loads(Path(__file__).with_name('bluetooth-DP11.261030.003.json').read_text())
+SPEC=json.loads(Path(__file__).with_name('bluetooth-DP11.261109.008.json').read_text())
 def digest(data):return hashlib.sha256(data).hexdigest()
 def tbz_target(word,off):
     value=(word>>5)&0x3fff
@@ -27,6 +27,6 @@ def patch(data):
         struct.pack_into('<I',result,off,replacement);changes.append(dict(site,replacement=hex(replacement)))
     allowed={s['offset']+i for s in SPEC['sites'] for i in range(4)}
     if any(i not in allowed for i,(a,b) in enumerate(zip(data,result)) if a!=b):raise ValueError('Unexpected Bluetooth byte change')
-    return bytes(result),{'input_sha256':digest(data),'output_sha256':digest(result),'build':'DP11.261030.003','changes':changes,'runtime_validation':False}
+    return bytes(result),{'input_sha256':digest(data),'output_sha256':digest(result),'build':'DP11.261109.008','changes':changes,'runtime_validation':False}
 if __name__=='__main__':
     src,dst=sys.argv[1:];result,receipt=patch(Path(src).read_bytes());Path(dst).write_bytes(result);Path(dst+'.bluetooth-receipt.json').write_text(json.dumps(receipt,indent=2)+'\n');print('Measured Bluetooth patch:',receipt['output_sha256'])

@@ -3,7 +3,7 @@ Preserves the previous build's scoped compatibility repairs; no new patch catego
 """
 import hashlib,json,struct,sys
 from pathlib import Path
-SPEC=json.loads(Path(__file__).with_name('tethering-DP11.261030.003.json').read_text())
+SPEC=json.loads(Path(__file__).with_name('tethering-DP11.261109.008.json').read_text())
 def digest(data):return hashlib.sha256(data).hexdigest()
 def branch_target(word,offset):
     if word>>24 in (0x34,0x35,0x54): bits,width=(word>>5)&0x7ffff,19
@@ -28,6 +28,6 @@ def patch(tool,data):
         struct.pack_into('<I',result,off,replacement);changed.append({'offset':off,'before':hex(word),'after':hex(replacement),'original_target':actual_target})
     allowed={x['offset']+i for x in record['patches'] for i in range(4)}
     if any(i not in allowed for i,(a,b) in enumerate(zip(data,result)) if a!=b):raise ValueError('Unexpected byte change')
-    return bytes(result),{'tool':tool,'build':'DP11.261030.003','input_sha256':digest(data),'output_sha256':digest(result),'patches':changed,'runtime_validation':False}
+    return bytes(result),{'tool':tool,'build':'DP11.261109.008','input_sha256':digest(data),'output_sha256':digest(result),'patches':changed,'runtime_validation':False}
 if __name__=='__main__':
     tool,src,dst=sys.argv[1:];result,receipt=patch(tool,Path(src).read_bytes());Path(dst).write_bytes(result);Path(dst+'.tethering-receipt.json').write_text(json.dumps(receipt,indent=2)+'\n');print('Measured tethering patch:',tool,receipt['output_sha256'])

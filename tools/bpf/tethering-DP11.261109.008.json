@@ -1,6 +1,6 @@
 {
   "netbpfload": {
-    "sha256": "29bf7578bfa2d9f6cf524e6a426a8e56ff54c29ea4d2dca522ff2343b0494aa2",
+    "sha256": "4827c8c2ed7dced80f539dd3b820c20529cb1e484111c797091185b609ad714e",
     "bytes": 102208,
     "patches": [
       {
@@ -120,14 +120,14 @@
     ]
   },
   "netd_updatable": {
-    "sha256": "34a051a8ee98273f6bd5a7de9d6a45a7b22af400f65668e95a9382fa2535e60f",
+    "sha256": "155fb7f1a5f3afc23eb79916ce438eea2206d4821cf73b9ba2016771d7c1324d",
     "bytes": 102960,
     "patches": [
       {
         "offset": 39396,
         "word": 1409299593,
         "target": null,
-        "window_sha256": "fa0597ef57ea338c2172fcd2277b58f3781bcd595d66fe11c7ceea52a86e8558"
+        "window_sha256": "654ed14266522295efb9e65248b71ee1138bf2cb6c38ba82e9d5c69a6e53c0d7"
       },
       {
         "offset": 40520,
@@ -139,7 +139,7 @@
         "offset": 40804,
         "word": 905976712,
         "target": 41684,
-        "window_sha256": "222c35c34bee25da779e4741980b2729e8eeb81c3ea7d797ef02fa685c9dc664"
+        "window_sha256": "bb8eaf8da5e7476feca79445f1f2b3c0fc8b13644e6ef635d6d96e38a0a0e2ce"
       },
       {
         "offset": 49664,
@@ -151,12 +151,12 @@
         "offset": 50968,
         "word": 922747176,
         "target": null,
-        "window_sha256": "400c3ba119372d5f4dc126e022639f96c0a33bba8c348d674934c38f4d16e7f4"
+        "window_sha256": "f4ad5a22759217cd132d5b0056190861334a95440c390ef47ff81d431311a552"
       }
     ]
   },
   "service_connectivity": {
-    "sha256": "a68e88b743bbeb41a82075fd929f5bf858411a3bd106993afcb02c774edb9ab3",
+    "sha256": "033fd5eb97ac773c54cdf670aea8bd3140e586a7be4238e21db9641ca7f5ce4c",
     "bytes": 119640,
     "patches": [
       {

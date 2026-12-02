@@ -1,0 +1,27 @@
+{
+  "sha256": "68b5b577f5c0bd19997df45ee8279aef4819452d15d9560d41202a442e646616",
+  "bytes": 15636432,
+  "sites": [
+    {
+      "offset": 12929360,
+      "word": 906006900,
+      "target": 12934012,
+      "normal_exit": 12929404,
+      "window_sha256": "a649d9de5171e78baa57dd12551aa21f250b38420fc7f9fd2e4135d4eeea5620"
+    },
+    {
+      "offset": 12930320,
+      "word": 905999668,
+      "target": 12934068,
+      "normal_exit": 12930504,
+      "window_sha256": "55e3d4c128475cbdfd223795bb02671d6de4ec18f2407882b9f4bc498467ddd6"
+    },
+    {
+      "offset": 11449588,
+      "word": 905971424,
+      "target": 11449808,
+      "normal_exit": null,
+      "window_sha256": "c68460b3c937c25ed053a13a3d6cc6c376120da61a1a2ebd14d7166dc010e409"
+    }
+  ]
+}
