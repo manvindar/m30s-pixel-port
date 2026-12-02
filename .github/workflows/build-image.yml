@@ -28,24 +28,24 @@ permissions:
 
 env:
   INPUT_REPO: manvindar/m30s-pixel-port
-  ANDROID_BUILD: DP11.261030.003
-  ANDROID_CHANNEL: Android 17 QPR3 Beta 4
-  ANDROID_RELEASE_DATE: '2026-11-12'
-  GSI_URL: https://dl.google.com/developers/android/cinnamonbun/images/gsi/aosp_arm64-exp-DP11.261030.003-16847878-1cb1c525.zip
-  GSI_ZIP_SHA256: 1cb1c5254299581246ba626faccd41566df25382cd0415d8b82bf2e2d80cbf6c
+  ANDROID_BUILD: DP11.261109.008
+  ANDROID_CHANNEL: Android 17 QPR3 Beta 5
+  ANDROID_RELEASE_DATE: '2026-12-01'
+  GSI_URL: https://dl.google.com/developers/android/cinnamonbun/images/gsi/aosp_arm64-exp-DP11.261109.008-17035420-a06d64a4.zip
+  GSI_ZIP_SHA256: a06d64a4e534c4d73c8efeeb06e03d90dfbbde991fc26ec9fb429c88da44a7b9
   DONOR_URL: https://sourceforge.net/projects/misterztr-gsi/files/LineageOS/Android%2016/LineageOS-23.2-20260524-GAPPS-EXT4-GSI.7z/download
   DONOR_7Z_SHA256: 22b3c069445cc3d54819361a1636f7b27ff455dc547f300b868cecddb1b2e22d
   DONOR_IMG: LineageOS-23.2-20260524-GAPPS-EXT4-GSI.img
   CRDROID_URL: https://github.com/naz664/crDroid_gsi/releases/download/v2025.03.08/crDroid-10.13-arm64_bgN-slim-Unofficial.img.xz
   CRDROID_SHA256: 0a403c4de120adbb15e7219f7c2acc59337e6d7fc995eaf4ace7e9267e25a0dc
-  FACTORY_URL: https://dl.google.com/developers/android/cinnamonbun/images/factory/tegu_beta-dp11.261030.003-factory-639e8f85.zip
-  FACTORY_SHA256: 639e8f85c463121e59292f4832e26837d42f1c97d0370944f4c680651e8ae452
+  FACTORY_URL: https://dl.google.com/developers/android/cinnamonbun/images/factory/tegu_beta-dp11.261109.008-factory-7532c64e.zip
+  FACTORY_SHA256: 7532c64eed8388f41bff7f8f7101b479a5b84e77211c3163c43495ba9e08fd61
   GAPPS_TAG: MindTheGapps-16.0.0-arm64-20261023_034858
   GAPPS_ZIP_SHA256: 6929593937cd85541228e4e5db9cbb5455338bf33c75eabf610de632ac155810
   # Baked compiled code (docs/superpowers/specs/2026-11-25-baked-precompiled-apps-design.md): release asset baked-oat-<DP build>.tar.zst made by tools/img/make_baked_seed.py on a phone running the
   # same base build. Empty = no baked code. The build fails when the seed does not match the image (tools/img/verify_baked_oat.py).
-  BAKED_OAT_URL: https://github.com/manvindar/m30s-pixel-port/releases/download/baked-oat-DP11.261030.003/baked-oat-DP11.261030.003.tar.zst
-  BAKED_OAT_SHA256: a63aa7c35ed207183001816f8566011b2bd71a210e8e4f9ed569bc89ff1d85ff
+  BAKED_OAT_URL: ''   # Beta 5 has no seed yet (made on a phone running the same base build); the Beta 4 seed cannot match
+  BAKED_OAT_SHA256: ''
   TABLET_REF: 44cde4e25a160d95900ad12e3415b5527792be06   # tb-x606v-android17 branch exp/pixel-tablet (last pushed commit): patch library (tools/) and the public AOSP platform test keys
   VENDOR_MP2_SHA256: 285a28cc6785a25eb208d98ed9d387b2f345597c46e92403f42cbdf25dc113f9
   BOOT_SHA256: d788f41397481fd7990ece136460edc1b62bac35c73bc4eda1593bdb50704c65
