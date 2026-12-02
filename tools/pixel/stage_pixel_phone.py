@@ -70,7 +70,10 @@ DIRS = [('product', '/fonts', 'fonts'), ('product', '/media/audio', 'media/audio
         ('product', '/etc/permissions', 'etc/permissions'), ('product', '/etc/sysconfig', 'etc/sysconfig'), ('product', '/etc/default-permissions', 'etc/default-permissions'),
         ('system_ext', '/etc/permissions', 'etc/permissions'), ('system_ext', '/etc/sysconfig', 'etc/sysconfig')]   # the Pixel's privileged-permission allowlists of the system_ext apps live here
 # not re-signed: the wallpaper picker (its Theme packs tile asks a Google backend that rejects the AOSP test key copy) and everything else of Google's
-RESIGN = ('system_ext/priv-app/SystemUI/SystemUIGoogle.apk', 'system_ext/priv-app/Settings/SettingsGoogle.apk', 'system_ext/priv-app/NexusLauncherRelease/NexusLauncherRelease.apk')
+# the clock plugins (SystemUIClocks-*) must carry the SystemUI certificate: SystemUI only binds a plugin that holds com.android.systemui.permission.PLUGIN (protection: signature),
+# so with Google's certificate on the plugins and the AOSP test key on SystemUI the keyguard clock picker offered only the built-in clock
+CLOCKS = tuple(f'system_ext/priv-app/SystemUIClocks-{c}/SystemUIClocks-{c}.apk' for c in ('BigNum', 'Calligraphy', 'Growth', 'Inflate', 'Metro', 'NumOverlap', 'Weather'))
+RESIGN = ('system_ext/priv-app/SystemUI/SystemUIGoogle.apk', 'system_ext/priv-app/Settings/SettingsGoogle.apk', 'system_ext/priv-app/NexusLauncherRelease/NexusLauncherRelease.apk') + CLOCKS
 RENAME = {'system_ext/priv-app/SystemUI/SystemUIGoogle.apk': 'SystemUI.apk', 'system_ext/priv-app/Settings/SettingsGoogle.apk': 'Settings.apk'}
 def sh(*c, **k): return subprocess.run(c, capture_output=True, text=True, **k)
 def dump(img, src, dst):
