@@ -93,6 +93,9 @@ public class VibratorShim extends Binder {
     public static void main(String[] a) throws Exception {
         VibratorShim s = new VibratorShim();
         s.attachInterface(null, DESC);
+        // IVibrator is @VintfStability: a HAL binder carries that level like the fingerprint shim's (tools/fphal marks its binders the same way); hidden API, so by reflection.
+        // Without the mark the framework would talk to a binder of lower stability than the interface declares.
+        try { Binder.class.getMethod("markVintfStability").invoke(s); } catch (ReflectiveOperationException e) { System.err.println("vibrator shim: markVintfStability: " + e); }
         Class<?> sm = Class.forName("android.os.ServiceManager");
         sm.getMethod("addService", String.class, IBinder.class).invoke(null, DESC + "/default", s);
         Thread.sleep(Long.MAX_VALUE);
