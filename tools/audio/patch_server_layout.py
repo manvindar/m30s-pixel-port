@@ -38,7 +38,7 @@ def plt_names(d, secs, byname, syms, md):
     for k in range(rp[5] // 24):
         off, info, _ = struct.unpack_from('<QQq', d, rp[4] + k * 24); got[off] = syms[info >> 32][0]
     pl = byname['.plt']; names = {}
-    for a in range(pl[4], pl[4] + pl[5], 16):
+    for a in range(pl[4], pl[4] + pl[5], 4):     # entries are 16 bytes (A16 libs) or 24 (A17 libs, padded with nops): scan every word for an adrp/ldr pair
         ins = list(md.disasm(bytes(d[a:a + 8]), a))
         if len(ins) == 2 and ins[0].mnemonic == 'adrp' and ins[1].mnemonic == 'ldr':
             page = int(ins[0].op_str.split('#')[1], 16); off = int(ins[1].op_str.split('#')[1].rstrip(']'), 16)

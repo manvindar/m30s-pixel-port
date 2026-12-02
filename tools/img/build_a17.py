@@ -387,6 +387,10 @@ for n in sorted(os.listdir(cl + '/lib64')):
 # Install BOTH of those patches or neither (see tools/audio/install_a16_audio.sh). A17 clients send A16's AIDL numbers:
 for lib, classes in (('audioflinger-aidl-cpp.so', 'BpAudioTrack,BpMmapStream'), ('audiopolicy-aidl-cpp.so', 'BpAudioPolicyService')):
     src = tmpf(lib + '.a17', cat(S, '/system/lib64/' + lib)); py('audio/fix_aidl_codes.py', src, cl + '/lib64/' + lib, wp(lib + '.p'), classes)
+    if lib == 'audiopolicy-aidl-cpp.so':
+        # A17 added a `uid` argument to six policy methods (voice-call volume setVolumeIndexForGroup returned -22 against the A16 stub): the A17 client stops sending it (this repo's tools/audio)
+        run(sys.executable, '-I', os.path.join(HERE, '..', 'audio', 'patch_client_layout.py'), wp(lib + '.p'), wp(lib + '.l.p'), wp('a17.audiopolicy.client-receipt.json'))
+        shutil.copyfile(wp(lib + '.l.p'), wp(lib + '.p')); A17_POLICY_LIB = wp(lib + '.p')
     replace(S, '/system/lib64/' + lib, wp(lib + '.p'))
 replace(S, '/system/bin/audioserver', cl + '/audioserver')
 rc = cat(S, '/system/etc/init/audioserver.rc').decode(); first, rest = rc.split('\n', 1); assert first.startswith('service audioserver ')
@@ -661,7 +665,8 @@ if a.baked_oat: add_baked_oat(a.out_gapps or a.out)
 fixes = [('/system/etc/healthshim.jar', open(os.path.join(health, 'out', 'healthshim.jar'), 'rb').read(), '644'),
          ('/system/etc/vibratorshim.jar', open(os.path.join(vib, 'out', 'vibratorshim.jar'), 'rb').read(), '644'),
          ('/system/etc/vintf/manifest/android.hardware.vibrator-m30s.xml', open(os.path.join(vib, 'vintf_vibrator_aidl.xml'), 'rb').read(), '644'),
-         ('/system/lib64/a16audio/audiopolicy-aidl-cpp.so', open(A16_POLICY_LIB, 'rb').read(), '644', LIB)]
+         ('/system/lib64/a16audio/audiopolicy-aidl-cpp.so', open(A16_POLICY_LIB, 'rb').read(), '644', LIB),
+         ('/system/lib64/audiopolicy-aidl-cpp.so', open(A17_POLICY_LIB, 'rb').read(), '644', LIB)]
 if not a.no_m30s_tuner:
     fixes += [('/system/app/TabletRomTuner/TabletRomTuner.apk', open(tablet_apk, 'rb').read(), '644'),
               ('/system/bin/m30s_tunerd.sh', open(os.path.join(tuner, 'device', 'm30s_tunerd.sh'), 'rb').read(), '755'),
