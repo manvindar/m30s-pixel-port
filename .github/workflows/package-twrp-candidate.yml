@@ -13,6 +13,7 @@ on:
       vendor_sha:
         description: Extra accepted installed Vendor sha256 (full 64 hex), e.g. the phone's current vendor
         required: false
+        default: 268f2ce1261455e234b35479c925210f11f28035dd50a644113d137ab1423e6e
       require_files:
         description: "Space-separated PATH=SHA256PREFIX pins that must be baked (default: vc7 tuner APK and v2.4 daemon)"
         required: false
