@@ -1,0 +1,125 @@
+#!/sbin/sh
+# M30s Android 17 Beta 5 + ANR/HAL-dump fix. Recovery installer, System only.
+# Never formats data, never touches boot/vendor/vbmeta, never auto-reboots.
+OUTFD=$2
+ZIP=$3
+T0=$(date +%s)
+LOG=/tmp/m30s-flash.log; : > $LOG
+trap 'cp $LOG /sdcard/m30s-flash.log 2>/dev/null' EXIT
+ui() { printf 'ui_print %s\n' "$*" > /proc/self/fd/$OUTFD; echo "$*" >> $LOG; }
+prog() { printf 'set_progress %s\n' "$1" > /proc/self/fd/$OUTFD; }
+step() { STEP=$((STEP+1)); ui " "; ui ">> [$STEP/$TOTAL] $*"; }
+ok() { ui "     [ OK ] $*"; }
+info() { ui "     ...... $*"; }
+fail() { ui " "; ui "   !!!!!!!!  INSTALL STOPPED  !!!!!!!!"; ui "   $*"; ui "   Nothing more was written. Stay in recovery."; ui "   Log copy: /sdcard/m30s-flash.log"; exit 1; }
+FIX_SHA=@FIX_SHA@
+FULL=0; unzip -l "$ZIP" 2>/dev/null | grep -q ' system.sha256' && FULL=1
+SIDE=$(dirname "$ZIP")/M30s-A17-system.img.gz
+if [ $FULL = 1 ]; then TOTAL=6; MODE="Full system + fix"; else TOTAL=3; MODE="Fix only (services.jar)"; fi
+STEP=0
+ui " "
+ui "  ==========================================="
+ui "     GALAXY M30s   |   ANDROID 17 QPR3"
+ui "     Pixel port + ANR / HAL-dump fix"
+ui "  ==========================================="
+ui "   Mode      : $MODE"
+ui "   Preserved : data, SD card, boot, vendor, vbmeta"
+prog 0.01
+
+SYSTEM=/dev/block/by-name/system
+BOOT=/dev/block/by-name/boot
+VENDOR=/dev/block/by-name/vendor
+
+step "Checking device and recovery"
+[ "$(id -u)" = 0 ] || fail 'Recovery root required'
+[ -n "$(getprop ro.twrp.version)" ] || [ "$(getprop ro.bootmode)" = recovery ] || fail 'TWRP/recovery required; never run in Android'
+[ "$(getprop ro.product.device)" = m30s ] || fail 'Galaxy M30s recovery required'
+M=$(getprop ro.boot.em.model); [ -n "$M" ] || M=$(getprop ro.product.model); case "$M" in SM-M307F|'Galaxy M30s') ;; *) fail "Only SM-M307F is supported (found $M)";; esac
+[ -b "$SYSTEM" ] && [ -b "$BOOT" ] && [ -b "$VENDOR" ] || fail 'Required partitions absent'
+[ "$(blockdev --getsize64 "$SYSTEM")" = 5033164800 ] || fail 'System geometry differs'
+for cmd in unzip sha256sum dd head blockdev sync mount umount; do command -v "$cmd" >/dev/null 2>&1 || fail "Missing recovery command: $cmd"; done
+if command -v zcat >/dev/null 2>&1; then DEC=zcat
+else [ $FULL = 1 ] && fail 'Recovery has no zcat'; DEC=cat; fi
+ok "SM-M307F in recovery, partitions present"
+prog 0.03
+
+boot_before=$(sha256sum "$BOOT"); vendor_before=$(sha256sum "$VENDOR")
+[ "${boot_before%% *}" = 95a51c57d70358209ba9ef003285eb77248d04f66fb3d14ffb16a95bbbe12190 ] || fail 'Expected Boot required; install supplied Boot first'
+ok "Boot is the expected build; vendor recorded for the preservation check"
+
+if [ $FULL = 1 ]; then
+  for p in /system /system_root /mnt/system; do
+    awk -v m="$p" '$2==m {f=1} END {exit !f}' /proc/mounts && umount "$p" 2>/dev/null
+  done
+  R=$(readlink -f "$SYSTEM")
+  awk -v a="$SYSTEM" -v b="$R" '$1==a || $1==b {f=1} END {exit !f}' /proc/mounts && fail 'Unmount System in TWRP Mount menu first'
+  ls "$SIDE".part-* >/dev/null 2>&1 && SRC="$SIDE.part-*" || SRC="$SIDE"
+  ls $SRC >/dev/null 2>&1 || fail "Image files missing: put system.img.gz (or its .part-aa/.part-ab) next to this zip"
+  info "image source: $(ls $SRC | wc -l) file(s) next to the zip"
+  EXP=$(unzip -p "$ZIP" system.sha256)
+  [ ${#EXP} = 64 ] || fail 'Malformed system checksum'
+
+  step "Verifying image inside the zip (no writes yet)"
+  info "hashing 4.7 GB image, a few minutes"
+  A=$(cat $SRC | $DEC | sha256sum)
+  [ "${A%% *}" = "$EXP" ] || fail 'System image checksum mismatch; zip is damaged'
+  ok "image sha256 ${EXP%${EXP#????????????}}.. matches"
+  prog 0.25
+
+  step "Writing System (15 blocks) - do not unplug"
+  FIFO=/tmp/m30s.fifo; rm -f $FIFO; mkfifo $FIFO || fail 'mkfifo failed'
+  ( cat $SRC | $DEC > $FIFO ) &
+  PROD=$!
+  exec 3< $FIFO
+  i=0
+  while [ $i -lt 15 ]; do
+    head -c 335544320 <&3 | dd of="$SYSTEM" bs=1048576 seek=$((i*320)) 2>/dev/null || fail "Write failed in block $((i+1))/15; restore or retry"
+    i=$((i+1))
+    pct=$((i*100/15))
+    prog $(awk -v p=$pct 'BEGIN{printf "%.3f", 0.25+p*0.45/100}')
+    bar=$(printf '%*s' $((i*2)) '' | tr ' ' '#'); gap=$(printf '%*s' $((30-i*2)) '' | tr ' ' '.')
+    ui "     [$bar$gap] $pct%"
+  done
+  exec 3<&-
+  wait $PROD || fail 'Image stream failed'
+  rm -f $FIFO
+  sync
+  ok "System written"
+
+  step "Verifying written System (full readback)"
+  A=$(dd if="$SYSTEM" bs=1048576 count=4800 2>/dev/null | sha256sum)
+  [ "${A%% *}" = "$EXP" ] || fail 'Readback mismatch; restore or retry'
+  ok "readback matches the image"
+  prog 0.85
+fi
+
+step "Applying ANR/HAL-dump fix (services.jar)"
+MNT=/tmp/m30s_sys; mkdir -p $MNT
+mount -t ext4 -o rw "$SYSTEM" $MNT 2>/dev/null || fail 'Could not mount System read-write'
+J=$MNT/system/framework/services.jar; [ -f "$J" ] || J=$MNT/framework/services.jar
+[ -f "$J" ] || { umount $MNT; fail 'services.jar not found in System'; }
+unzip -p "$ZIP" services.jar > /tmp/services.new || { umount $MNT; fail 'Fix payload missing'; }
+A=$(sha256sum /tmp/services.new); [ "${A%% *}" = "$FIX_SHA" ] || { umount $MNT; fail 'Fix payload checksum mismatch'; }
+[ -f "$J.orig-beta5" ] || cat "$J" > "$J.orig-beta5"
+cat /tmp/services.new > "$J" || { umount $MNT; fail 'Write of services.jar failed'; }
+chmod 644 "$J"; sync
+A=$(sha256sum "$J")
+[ "${A%% *}" = "$FIX_SHA" ] || { umount $MNT; fail 'services.jar readback mismatch'; }
+umount $MNT; rm -f /tmp/services.new; sync
+ok "Android no longer dumps HAL stacks on an ANR (original kept as services.jar.orig-beta5)"
+prog 0.95
+
+step "Confirming boot and vendor untouched"
+[ "$(sha256sum "$BOOT")" = "$boot_before" ] || fail 'Boot preservation mismatch'
+[ "$(sha256sum "$VENDOR")" = "$vendor_before" ] || fail 'Vendor preservation mismatch'
+ok "boot, vendor and data preserved"
+prog 1.0
+
+T=$(( $(date +%s) - T0 ))
+ui " "
+ui "  ==========================================="
+ui "     ALL DONE in $((T/60))m$((T%60))s"
+ui "     Now tap Reboot > System"
+ui "     First boot compiles apps, so leave it alone"
+ui "  ==========================================="
+exit 0

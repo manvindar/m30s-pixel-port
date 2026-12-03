@@ -1,0 +1,42 @@
+name: Package TWRP zip
+# Builds the TWRP installer zips (full + fix-only) and gzip image parts from a successful Build image run.
+# Applies the ANR/HAL-dump fix to services.jar. Output is a 7-day artifact; add release=true to publish.
+on:
+  workflow_dispatch:
+    inputs:
+      candidate_run:
+        description: Successful Build image run id
+        required: true
+      tag:
+        description: Release tag to create (empty = artifact only)
+        required: false
+        default: ''
+permissions:
+  contents: write
+  actions: read
+jobs:
+  package:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Tools
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq e2fsprogs apktool xz-utils
+      - name: Fetch candidate system image
+        run: |
+          gh run download "${{ inputs.candidate_run }}" -R "$GITHUB_REPOSITORY" -n "m30s-a17-pixel-candidate-${{ inputs.candidate_run }}" -D cand
+          xz -dc cand/system-a17-pixel.img.xz > system.img
+          test "$(stat -c %s system.img)" = 5033164800
+          rm -rf cand/system-a17-pixel.img.xz; df -h /
+      - name: Build zips and image parts
+        run: tools/twrp/build.sh system.img out
+      - uses: actions/upload-artifact@v4
+        with: { name: m30s-twrp-zip-${{ inputs.candidate_run }}, path: out/*, retention-days: 7, compression-level: 0 }
+      - name: Publish release
+        if: inputs.tag != ''
+        run: |
+          cp docs/TWRP-RELEASE.md out/TWRP-INSTALL.md 2>/dev/null || true
+          gh release create "${{ inputs.tag }}" -R "$GITHUB_REPOSITORY" --title "Galaxy M30s Android 17 — TWRP zip (run ${{ inputs.candidate_run }})" \
+            --notes "Experimental TWRP installer. Put the full zip and both system.img.gz.part-* files in one folder, flash the zip in TWRP." --latest out/*
