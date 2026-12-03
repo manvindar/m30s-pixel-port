@@ -1,0 +1,78 @@
+name: Package unpublished TWRP candidate
+# Wraps an exact successful Build image run (Beta 5 lineage: Boot is the candidate boot-a17.img) into a system-only
+# TWRP ZIP. Never publishes: output is a 7-day workflow artifact only.
+on:
+  workflow_dispatch:
+    inputs:
+      candidate_run:
+        description: Exact successful unpublished Build image run
+        required: true
+      candidate_source:
+        description: Full candidate source commit
+        required: true
+      vendor_sha:
+        description: Extra accepted installed Vendor sha256 (full 64 hex), e.g. the phone's current vendor
+        required: false
+      require_files:
+        description: "Space-separated PATH=SHA256PREFIX pins that must be baked (default: vc7 tuner APK and v2.4 daemon)"
+        required: false
+        default: /system/app/TabletRomTuner/TabletRomTuner.apk=0187109a04d6 /system/bin/m30s_tunerd.sh=37e947be2a03
+permissions:
+  contents: read
+  actions: read
+jobs:
+  package:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      GH_TOKEN: ${{ github.token }}
+      CANDIDATE_RUN: ${{ inputs.candidate_run }}
+      CANDIDATE_SOURCE: ${{ inputs.candidate_source }}
+      VENDOR_SHA: ${{ inputs.vendor_sha }}
+      REQUIRE_FILES: ${{ inputs.require_files }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Check exact successful build identity
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$CANDIDATE_RUN" > run.json
+          python3 - <<'PY'
+          import json, os
+          r = json.load(open('run.json'))
+          assert r['conclusion'] == 'success' and r['status'] == 'completed'
+          assert r['head_sha'] == os.environ['CANDIDATE_SOURCE']
+          assert r['path'] == '.github/workflows/build-image.yml'
+          PY
+      - name: Download candidate
+        run: gh run download "$CANDIDATE_RUN" -R "$GITHUB_REPOSITORY" -n "m30s-a17-pixel-candidate-$CANDIDATE_RUN" -D candidate
+      - name: Regression checks, package and verify ZIP
+        run: |
+          python3 -m unittest discover -s tools/release -v
+          args=(--candidate-boot --source "$CANDIDATE_SOURCE" --run "$CANDIDATE_RUN")
+          for r in $REQUIRE_FILES; do args+=(--require "$r"); done
+          [ -z "$VENDOR_SHA" ] || args+=(--vendor-sha "$VENDOR_SHA")
+          python3 tools/release/package_twrp.py candidate candidate/boot-a17.img out "${args[@]}"
+          cd out
+          unzip -l M30s-A17-TWRP-system-upgrade.zip
+          unzip -tq M30s-A17-TWRP-system-upgrade.zip
+          unzip -p M30s-A17-TWRP-system-upgrade.zip META-INF/com/google/android/update-binary > /tmp/update-binary
+          bash -n /tmp/update-binary
+          # scope: the only write target is the system partition; no format tools, no storage paths, three by-name references
+          [ "$(grep -c 'of=' /tmp/update-binary)" = 1 ]; grep -q 'dd of="\$SYSTEM"' /tmp/update-binary
+          ! grep -nE 'mkfs|mke2fs|make_ext4fs|sgdisk|parted|/sdcard|/external_sd|/data/|rm -' /tmp/update-binary
+          [ "$(grep -c 'by-name/' /tmp/update-binary)" = 3 ]
+          grep -q 'SM-M307F' /tmp/update-binary; grep -q 'ro.product.device)" = m30s' /tmp/update-binary; grep -q 5033164800 /tmp/update-binary
+          sha256sum M30s-A17-TWRP-system-upgrade.zip package-receipt.json IMAGE-SHA256SUMS > ZIP-SHA256SUMS
+          cat ZIP-SHA256SUMS package-receipt.json
+      - uses: actions/upload-artifact@v6
+        with:
+          name: m30s-a17-twrp-candidate-${{ inputs.candidate_run }}
+          path: |
+            out/M30s-A17-TWRP-system-upgrade.zip
+            out/package-receipt.json
+            out/IMAGE-SHA256SUMS
+            out/ZIP-SHA256SUMS
+            out/m30s-fixes-verification.json
+            out/build-receipt.json
+          compression-level: 0
+          retention-days: 7
+          if-no-files-found: error

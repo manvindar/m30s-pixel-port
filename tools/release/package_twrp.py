@@ -11,6 +11,16 @@ import zipfile
 SYSTEM_BYTES = 5033164800
 RELEASE_FILE_LIMIT = 2_000_000_000  # conservative GitHub single-asset ceiling; never split
 BOOT_SHA = '5219d618dad571438312ab1fcd62deaa9af17f3e49a48b70638bb9e817917426'
+VENDOR_SHAS = ['5cc3c84c90655d46d558b317cfadf4764211f56295da59904d5197c4c1f13e30', '63548021f66206ce28fc1739eb157febcc0c456fe2e1e11886ec8fa782433646']
+
+
+def render_installer(template, boot, vendors):
+    """Bake the preserved Boot hash and the accepted Vendor hashes into the installer; all must be 64-hex."""
+    for h in [boot, *vendors]:
+        if len(h) != 64 or set(h) - set('0123456789abcdef'): raise RuntimeError('Malformed partition hash: ' + h)
+    out = template.replace('@BOOT_SHA@', boot).replace('@VENDOR_SHAS@', '|'.join(vendors))
+    if '@' in out.replace('"$@"', ''): raise RuntimeError('Unrendered installer placeholder')
+    return out
 
 
 def digest(path):
@@ -60,23 +70,37 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('candidate', type=Path); ap.add_argument('boot', type=Path); ap.add_argument('output', type=Path)
     ap.add_argument('--source', required=True); ap.add_argument('--run', required=True)
+    ap.add_argument('--candidate-boot', action='store_true', help='Beta 5 lineage: preserved Boot is the candidate boot-a17.img (positional boot must be that file); Vendor accepts the candidate hash plus --vendor-sha')
+    ap.add_argument('--vendor-sha', action='append', default=[], help='extra accepted installed Vendor sha256 (candidate lineage only)')
+    ap.add_argument('--require', action='append', default=[], help='PATH=SHA256 that m30s-fixes-verification.json must list (candidate lineage only)')
     args = ap.parse_args(); c = args.candidate
     build, graphics = validate_receipts(c, args.source, args.run)
     fixes = json.loads((c / 'm30s-fixes-verification.json').read_text())
-    if fixes['status'] != 'complete-image-readback-pass' or len(fixes['files']) != 5:
-        raise RuntimeError('Integrated battery/tuner final readback missing')
-    tablet_rows = [r for r in fixes['files'] if r['path'] == '/system/app/TabletRomTuner/TabletRomTuner.apk']
-    if len(tablet_rows) != 1 or tablet_rows[0]['sha256'] != '6a9bc65cfde17e49292d802ec383cf3de1a79e6506fa9e2d2d368375b9a07eae':
-        raise RuntimeError('Matching-signed tablet APK final identity mismatch')
+    if fixes['status'] != 'complete-image-readback-pass':
+        raise RuntimeError('Integrated final readback missing')
+    if args.candidate_boot:
+        have = {r['path']: r['sha256'] for r in fixes['files']}
+        for item in args.require:
+            path, sha = item.split('=', 1)
+            if not have.get(path, '').startswith(sha): raise RuntimeError('Required baked file missing or differs: ' + path)
+        if not args.require: raise RuntimeError('Candidate lineage needs --require pins (tuner APK and daemon)')
+    else:
+        if len(fixes['files']) != 5: raise RuntimeError('Integrated battery/tuner final readback missing')
+        tablet_rows = [r for r in fixes['files'] if r['path'] == '/system/app/TabletRomTuner/TabletRomTuner.apk']
+        if len(tablet_rows) != 1 or tablet_rows[0]['sha256'] != '6a9bc65cfde17e49292d802ec383cf3de1a79e6506fa9e2d2d368375b9a07eae':
+            raise RuntimeError('Matching-signed tablet APK final identity mismatch')
     # Verify every original distributed candidate file before repackaging.
     for line in (c / 'SHA256SUMS').read_text().splitlines():
         expected, name = line.split(maxsplit=1); name = name.lstrip('*')
         if Path(name).name != name or digest(c / name) != expected:
             raise RuntimeError('Candidate download hash mismatch: ' + name)
-    if args.boot.stat().st_size != 57671680 or digest(args.boot) != BOOT_SHA:
-        raise RuntimeError('Verified ACPM-fixed boot identity mismatch')
     raw_hashes = dict((name.lstrip('*'), h) for h, name in
                       (line.split(maxsplit=1) for line in (c / 'IMAGE-SHA256SUMS').read_text().splitlines()))
+    boot_sha, vendors = BOOT_SHA, VENDOR_SHAS
+    if args.candidate_boot:
+        boot_sha = raw_hashes['boot-a17.img']; vendors = [raw_hashes['vendor-a17.img'], *args.vendor_sha]
+    if args.boot.stat().st_size != 57671680 or digest(args.boot) != boot_sha:
+        raise RuntimeError('Verified boot identity mismatch')
     expected = raw_hashes['system-a17-pixel.img']
     source_archive = c / 'system-a17-pixel.img.xz'
     if any(c.glob('system-a17-pixel.img.xz.part-*')):
@@ -89,8 +113,9 @@ def main():
     archive = out / 'M30s-A17-TWRP-system-upgrade.zip'
     with zipfile.ZipFile(archive, 'w', allowZip64=False) as z:
         script = Path(__file__).with_name('twrp-system-update.sh')
+        rendered = render_installer(script.read_text(), boot_sha, vendors).encode()
         info = zipfile.ZipInfo('META-INF/com/google/android/update-binary'); info.external_attr = 0o100755 << 16
-        z.writestr(info, script.read_bytes())
+        z.writestr(info, rendered)
         z.writestr('META-INF/com/google/android/updater-script', '# Handled by guarded update-binary\n')
         z.writestr('system.sha256', expected + '\n')
         z.write(packed, 'system.img.xz', compress_type=zipfile.ZIP_STORED)
@@ -98,13 +123,13 @@ def main():
         if z.testzip() is not None: raise RuntimeError('TWRP archive CRC failure')
         verify_zip_system(z, expected)
     # Retain the complete archive beside the complete ZIP; neither is split.
-    shutil.copy2(args.boot, out / 'boot-acpm-fixed.img')
+    shutil.copy2(args.boot, out / ('boot-a17.img' if args.candidate_boot else 'boot-acpm-fixed.img'))
     for name in ['vendor-a17.img.xz', 'vbmeta-disabled.img', 'build-receipt.json',
                  'graphics-compatibility-verification.json', 'image-fixes-verification.json', 'm30s-fixes-verification.json',
                  'system-readback-manifest.json']:
         shutil.copy2(c / name, out / name)
     (out / 'IMAGE-SHA256SUMS').write_text(f'{expected}  system-a17-pixel.img\n' +
-        f"{raw_hashes['vendor-a17.img']}  vendor-a17.img\n" + f'{BOOT_SHA}  boot-acpm-fixed.img\n' +
+        f"{raw_hashes['vendor-a17.img']}  vendor-a17.img\n" + f"{boot_sha}  {'boot-a17.img' if args.candidate_boot else 'boot-acpm-fixed.img'}\n" +
         f"{raw_hashes['vbmeta-disabled.img']}  vbmeta-disabled.img\n")
     archive_sha = digest(archive)
     if archive.stat().st_size >= RELEASE_FILE_LIMIT:
@@ -112,10 +137,10 @@ def main():
     (out / 'package-receipt.json').write_text(json.dumps({
         'source_commit': args.source, 'actions_run': args.run, 'system_sha256': expected,
         'complete_reconstructed_twrp_zip_sha256': archive_sha,
-        'system_bytes': size, 'boot_sha256': BOOT_SHA, 'graphics_acceptance': False,
-        'ci_profile1_boot_replaced': True, 'original_ci_boot_sha256': raw_hashes['boot-a17.img'],
+        'system_bytes': size, 'boot_sha256': boot_sha, 'accepted_vendor_sha256': vendors, 'graphics_acceptance': False,
+        'ci_profile1_boot_replaced': not args.candidate_boot, 'original_ci_boot_sha256': raw_hashes['boot-a17.img'],
         'build_receipt_scope': 'Original CI System/Vendor/VBMETA; CI baseline Boot replaced by separately verified fixed Boot',
-        'final_kernel_provenance': 'kernel-provenance.json',
+        'final_kernel_provenance': None if args.candidate_boot else 'kernel-provenance.json',
         'exact_rebuilt_system_device_tested': False, 'twrp_installer_device_tested': False,
         'installer_scope': 'system-only; preserves boot/vendor/data; never auto-reboots',
         'unreviewed_caller_count': graphics['unreviewed_caller_count']}, indent=2) + '\n')

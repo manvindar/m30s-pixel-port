@@ -34,9 +34,9 @@ ui 'Verifying complete system image before any write...'
 actual=$(unzip -p "$ZIP" system.img.xz | decompress | sha256sum)
 [ "${actual%% *}" = "$expected" ] || fail 'System image checksum mismatch'
 boot_before=$(sha256sum "$BOOT"); vendor_before=$(sha256sum "$VENDOR")
-[ "${boot_before%% *}" = 5219d618dad571438312ab1fcd62deaa9af17f3e49a48b70638bb9e817917426 ] || fail 'ACPM-fixed boot required; install supplied Boot separately, without a data wipe'
+[ "${boot_before%% *}" = @BOOT_SHA@ ] || fail 'Expected Boot required; install supplied Boot separately, without a data wipe'
 case "${vendor_before%% *}" in
-    5cc3c84c90655d46d558b317cfadf4764211f56295da59904d5197c4c1f13e30|63548021f66206ce28fc1739eb157febcc0c456fe2e1e11886ec8fa782433646) ;;
+    @VENDOR_SHAS@) ;;
     *) fail 'Unverified Vendor; use the documented compatible Vendor first';;
 esac
 ui 'Writing System only. Do not unplug or reboot.'

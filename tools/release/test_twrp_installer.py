@@ -19,7 +19,10 @@ class RecoveryFlowTests(unittest.TestCase):
         self.payload = b'exact-system-fixture' * 1024
         self.image_hash = hashlib.sha256(self.payload).hexdigest()
         self.zip = self.root / 'update.zip'; self.make_zip()
-        script = Path(__file__).with_name('twrp-system-update.sh').read_text()
+        import importlib.util
+        spec = importlib.util.spec_from_file_location('package', Path(__file__).with_name('package_twrp.py'))
+        pkg = importlib.util.module_from_spec(spec); spec.loader.exec_module(pkg)
+        script = pkg.render_installer(Path(__file__).with_name('twrp-system-update.sh').read_text(), pkg.BOOT_SHA, pkg.VENDOR_SHAS)
         for name in ('system', 'boot', 'vendor'): script = script.replace('/dev/block/by-name/' + name, str(self.root / name))
         script = script.replace('[ -b "$SYSTEM" ] && [ -b "$BOOT" ] && [ -b "$VENDOR" ]',
                                 '[ -f "$SYSTEM" ] && [ -f "$BOOT" ] && [ -f "$VENDOR" ]')

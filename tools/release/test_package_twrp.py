@@ -84,3 +84,17 @@ class EmbeddedZipStreamTests(unittest.TestCase):
         package.verify_zip_system(zipped(xz), sha, 4096)
         with self.assertRaises(Exception): package.verify_zip_system(zipped(xz[:len(xz) // 2]), sha, 4096)
         with self.assertRaises(RuntimeError): package.verify_zip_system(zipped(xz), sha, 4097)
+
+
+class RenderInstallerTests(unittest.TestCase):
+    T = (Path(__file__).with_name('twrp-system-update.sh')).read_text()
+
+    def test_hashes_baked_and_no_placeholder_left(self):
+        b, v1, v2 = 'a' * 64, 'b' * 64, 'c' * 64
+        out = package.render_installer(self.T, b, [v1, v2])
+        self.assertIn(b, out); self.assertIn(v1 + '|' + v2 + ')', out); self.assertNotIn('@BOOT_SHA@', out)
+
+    def test_malformed_hash_rejected(self):
+        for bad in ('x' * 64, 'a' * 63, 'A' * 64):
+            with self.assertRaises(RuntimeError): package.render_installer(self.T, bad, ['b' * 64])
+        with self.assertRaises(RuntimeError): package.render_installer(self.T, 'a' * 64, ['b' * 64 + '|' + 'c' * 64])
