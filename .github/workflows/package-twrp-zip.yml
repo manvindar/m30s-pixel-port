@@ -23,7 +23,13 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - name: Tools
-        run: sudo apt-get update -qq && sudo apt-get install -y -qq e2fsprogs apktool xz-utils
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq e2fsprogs xz-utils default-jre-headless
+          # apktool 3.0.3 (the apt one cannot read dex 041)
+          curl -fsSL -o apktool.jar https://github.com/iBotPeaches/Apktool/releases/download/v3.0.3/apktool_3.0.3.jar
+          echo "dbf930b076c6b9be08d57c449cacefc3bdd6b71ebd59b3066fc0e1f5b14f9423  apktool.jar" | sha256sum -c -
+          printf '#!/bin/sh\nexec java -jar %s/apktool.jar "$@"\n' "$PWD" | sudo tee /usr/local/bin/apktool >/dev/null
+          sudo chmod +x /usr/local/bin/apktool
       - name: Fetch candidate system image
         run: |
           gh run download "${{ inputs.candidate_run }}" -R "$GITHUB_REPOSITORY" -n "m30s-a17-pixel-candidate-${{ inputs.candidate_run }}" -D cand
