@@ -2,27 +2,31 @@
 
 # Galaxy M30s · Android 17 Pixel port
 
-**Android 17 QPR3 Beta 4 · Pixel 9a components · SM-M307F**
+**Android 17 QPR3 Beta 5 · Pixel 9a components · SM-M307F**
 
 [![Release](https://img.shields.io/github/v/release/manvindar/m30s-pixel-port)](https://github.com/manvindar/m30s-pixel-port/releases/latest)
 ![Device](https://img.shields.io/badge/device-SM--M307F-blue)
 ![Status](https://img.shields.io/badge/status-experimental-orange)
 
-[**Download**](https://github.com/manvindar/m30s-pixel-port/releases/tag/v0.7-a17-qpr3-beta4-twrp) · [**Install guide**](docs/TWRP-RELEASE.md) · [**Changelog**](CHANGELOG.md) · [**XDA discussion**](https://xdaforums.com/t/rom-17-qpr3-beta-4-unofficial-gsi-sm-m307f-experimental-pixel-port-dp11-261030-003.4808164/)
+[**Download**](https://github.com/manvindar/m30s-pixel-port/releases/tag/v0.10-a17-qpr3-beta5) · [**Install guide**](docs/TWRP-RELEASE.md) · [**Changelog**](CHANGELOG.md) · [**XDA discussion**](https://xdaforums.com/t/rom-17-qpr3-beta-4-unofficial-gsi-sm-m307f-experimental-pixel-port-dp11-261030-003.4808164/)
 
 </div>
 
 > [!WARNING]
-> Experimental ROM for **Samsung Galaxy M30s SM-M307F (Exynos 9611) only**. The exact latest System image and TWRP ZIP installer have not been tested on the phone. SELinux is permissive; encrypted userdata is unsupported. Back up off-device and retain matching stock firmware.
+> Experimental ROM for **Samsung Galaxy M30s SM-M307F (Exynos 9611) only**. Beta 5 System was flashed and booted on one phone; the TWRP ZIP installer has not been tested on the phone. SELinux is permissive; encrypted userdata is unsupported. Back up off-device and retain matching stock firmware.
 
 ## Current release
 
 | Component | Included |
 | :--- | :--- |
-| Android | **17 QPR3 Beta 4**, `DP11.261030.003`, SDK 37 |
+| Android | **17 QPR3 Beta 5**, `DP11.261109.008` (GSI 17035420), SDK 37 |
 | Pixel layer | Pixel 9a components from the matching build |
 | Battery | Samsung kernel capacity reporting fix integrated into System |
-| ROM Tuner | Tablet interface and compact M30s app with an Exynos backend |
+| ROM Tuner | Version code 7 (1.2.3-m30s-features) with the v2.4 daemon, including a Reboot to recovery row |
+| Vibration | Java AIDL vibrator shim over `/sys/class/timed_output/vibrator` with a VINTF fragment |
+| Lock-screen clocks | `SystemUIClocks-*` plugins signed with the platform key so SystemUI grants them |
+| Speakerphone | Audio policy client and server patched for the Android 17 port layout |
+| Dialer | AOSP Dialer removed; Google Phone is the only dialer |
 | Boot | ACPM-fixed kernel with retained CPU, Mali and input-boost changes |
 | Distribution | Complete System archive, System-only TWRP ZIP and first-install images |
 
@@ -61,6 +65,8 @@ Read the [first-install instructions](docs/TWRP-RELEASE.md#first-installation-fr
 
 | Area | Evidence and limits |
 | :--- | :--- |
+| Beta 5 System | Raw image SHA-256 `1de0e2b8…`, written System-only over an existing install, booted to Android. **The write was not read back and hashed** (stopped before it finished) |
+| Beta 5 fixes | Vibrator listed by the vibrator manager; clock plugins platform-signed with SystemUI PLUGIN permission granted; audio policy lists Earpiece and Speaker. **Not verified:** a felt buzz, the lock-screen clock picker on screen, a real speakerphone call |
 | Latest downloads | Full System size/hash, ZIP contents and compressed archives verified; public asset digests checked |
 | Earlier System candidate | Boot, Home, Settings, Chrome and Wi-Fi smoke checks passed |
 | Battery and tuner fixes | Tested separately on the maintained phone; exact rebuilt release remains untested |

@@ -2,6 +2,15 @@
 
 Release changes and verification limits for the Galaxy M30s **SM-M307F** Pixel port. Distribution checks and device testing are recorded separately.
 
+## 2026-12-03 · v0.10-a17-qpr3-beta5
+
+[v0.10-a17-qpr3-beta5](https://github.com/manvindar/m30s-pixel-port/releases/tag/v0.10-a17-qpr3-beta5), Actions run 46972001155 from `0442c8a`.
+
+- Android 17 QPR3 Beta 5 (`DP11.261109.008`).
+- Added the vibrator AIDL shim, platform-signed lock-screen clock plugins, the audio-policy layout patches for speakerphone, ROM Tuner vc7 with the v2.4 daemon, and removed the AOSP Dialer.
+- Device result: System-only write over an existing install booted to Android with userdata kept. The write was **not read back and hashed**. No real speakerphone call, felt vibration or lock-screen picker check yet.
+- Software "Reboot to recovery" returns to Android on this phone; enter TWRP with the hardware keys.
+
 ## 2026-11-18 · Full-download and publication fixes
 
 Updates to [v0.7-a17-qpr3-beta4-twrp](https://github.com/manvindar/m30s-pixel-port/releases/tag/v0.7-a17-qpr3-beta4-twrp); no new ROM runtime changes.
