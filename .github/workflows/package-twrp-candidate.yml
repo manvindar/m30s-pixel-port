@@ -2,6 +2,10 @@ name: Package unpublished TWRP candidate
 # Wraps an exact successful Build image run (Beta 5 lineage: Boot is the candidate boot-a17.img) into a system-only
 # TWRP ZIP. Never publishes: output is a 7-day workflow artifact only.
 on:
+  # ponytail: dispatch needs the file on the default branch; until merged, a push to this branch runs the Beta 5 defaults below
+  push:
+    branches: [strat-beta5-qpr3]
+    paths: ['.github/workflows/package-twrp-candidate.yml']
   workflow_dispatch:
     inputs:
       candidate_run:
@@ -27,10 +31,10 @@ jobs:
     timeout-minutes: 60
     env:
       GH_TOKEN: ${{ github.token }}
-      CANDIDATE_RUN: ${{ inputs.candidate_run }}
-      CANDIDATE_SOURCE: ${{ inputs.candidate_source }}
-      VENDOR_SHA: ${{ inputs.vendor_sha }}
-      REQUIRE_FILES: ${{ inputs.require_files }}
+      CANDIDATE_RUN: ${{ inputs.candidate_run || '46972001155' }}
+      CANDIDATE_SOURCE: ${{ inputs.candidate_source || '0442c8a50def7fbfbc60d2e243c53ae3987b3967' }}
+      VENDOR_SHA: ${{ inputs.vendor_sha || '268f2ce1261455e234b35479c925210f11f28035dd50a644113d137ab1423e6e' }}
+      REQUIRE_FILES: ${{ inputs.require_files || '/system/app/TabletRomTuner/TabletRomTuner.apk=0187109a04d6 /system/bin/m30s_tunerd.sh=37e947be2a03' }}
     steps:
       - uses: actions/checkout@v7
       - name: Check exact successful build identity
@@ -66,7 +70,7 @@ jobs:
           cat ZIP-SHA256SUMS package-receipt.json
       - uses: actions/upload-artifact@v6
         with:
-          name: m30s-a17-twrp-candidate-${{ inputs.candidate_run }}
+          name: m30s-a17-twrp-candidate-${{ inputs.candidate_run || '46972001155' }}
           path: |
             out/M30s-A17-TWRP-system-upgrade.zip
             out/package-receipt.json
