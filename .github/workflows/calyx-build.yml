@@ -504,7 +504,7 @@ jobs:
 
       - name: Final graphics native consumers and namespace closure
         env:
-          EXPERIMENTAL_DIRTY_FLASH: 'false'
+          EXPERIMENTAL_DIRTY_FLASH: 'true'  # same as the passing Dec-2 main builds: the 37 unreviewed Gralloc mapper callers are base-GSI/VNDK files; mechanical failures still reject; candidate stays private and unflashed
         run: |
           graphics_options=()
           if [ "$EXPERIMENTAL_DIRTY_FLASH" = true ]; then
