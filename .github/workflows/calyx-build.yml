@@ -481,6 +481,22 @@ jobs:
           # Pixel-specific verifier: informational only on Calyx
           python3 tools/img/verify_pixel_fixes.py system-a17-pixel.img "$BT" image-fixes-verification.json || echo "verify_pixel_fixes failed (Pixel-specific, informational)"
 
+      - name: Evidence - does Calyx SystemUI use the ML back gesture (Pixel SIGILL on Exynos 9611)? Host inspection only
+        run: |
+          mkdir -p bg && cd bg
+          for app in SystemUI Settings; do debugfs -R "dump /system/system_ext/priv-app/$app/$app.apk $app.apk" ../system-a17-pixel.img 2>/dev/null; done
+          {
+            echo "### Back-gesture ML evidence (static; not a device test)"
+            for app in SystemUI Settings; do
+              echo "#### $app.apk"; sha256sum $app.apk
+              echo "resource config_useBackGestureML:"; "$BT/aapt2" dump resources $app.apk | grep -i -A3 "BackGestureML" || echo "  absent from resource table"
+              echo "native libs:"; unzip -l $app.apk | grep -E "lib/.*\.so" || echo "  none in apk"
+              echo "ML/tflite/back-gesture strings in dex:"
+              for d in $(unzip -Z1 $app.apk | grep -E '^classes[0-9]*\.dex$'); do unzip -p $app.apk $d | strings -n 6 | grep -E -i "BackGestureTfClassifier|EdgeBackGestureHandler|tflite|BackGestureML|use_back_gesture_ml|libbackgesture|google/android/systemui/gesture" | sort -u | head -15 | sed "s/^/  [$d] /"; done
+            done
+            echo "other ML-ish libs in image:"; debugfs -R "ls -l /system/system_ext/lib64" ../system-a17-pixel.img 2>/dev/null | grep -i -E "tflite|gesture" || echo "  none"
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+
       - name: Runner free-space gate before final image inventory
         run: python3 tools/downloads/check_runner_space.py 12 runner-space-before-inventory.json
 
