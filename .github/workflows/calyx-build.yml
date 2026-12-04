@@ -2,6 +2,8 @@ name: Build Calyx candidate (private, never published)
 
 # Reproducible public experimental release. Input hashes are pinned below.
 on:
+  push:
+    branches: [strat-calyx-build]   # dispatch needs the default branch; this branch only
   workflow_dispatch:
     inputs:
       tag:
@@ -191,7 +193,7 @@ jobs:
           key: a17-input-v1-device-${{ env.VENDOR_MP2_SHA256 }}-${{ env.BOOT_SHA256 }}-${{ env.VBMETA_SHA256 }}
 
       - name: Key of the built-image cache
-        run: echo "BUILT_KEY=a17-built-calyx-v1-${{ env.CALYX_SHA256 }}-${{ hashFiles('tools/**', 'docs/A17-UPSTREAM.json') }}-${{ env.GSI_ZIP_SHA256 }}-${{ env.FACTORY_SHA256 }}-${{ env.DONOR_7Z_SHA256 }}-${{ env.CRDROID_SHA256 }}-${{ env.GAPPS_ZIP_SHA256 }}-${{ inputs.dev_tools }}-${{ env.BAKED_OAT_SHA256 }}" >> "$GITHUB_ENV"
+        run: echo "BUILT_KEY=a17-built-calyx-v1-${{ env.CALYX_SHA256 }}-${{ hashFiles('tools/**', 'docs/A17-UPSTREAM.json') }}-${{ env.GSI_ZIP_SHA256 }}-${{ env.FACTORY_SHA256 }}-${{ env.DONOR_7Z_SHA256 }}-${{ env.CRDROID_SHA256 }}-${{ env.GAPPS_ZIP_SHA256 }}-true-${{ env.BAKED_OAT_SHA256 }}" >> "$GITHUB_ENV"
 
       - name: Restore built system, vendor and graphics donor
         id: cache_built
@@ -382,7 +384,7 @@ jobs:
       - name: System image
         if: ${{ steps.cache_built.outputs.cache-hit != 'true' }}
         env:
-          DEV_TOOLS: ${{ inputs.dev_tools }}
+          DEV_TOOLS: 'true'
         run: |
           export A17_TOOLS="$PWD/tablet/tools"
           DEV=""; [ "$DEV_TOOLS" = true ] && DEV="--dev-tools"
@@ -398,7 +400,7 @@ jobs:
           "$BT/apksigner" verify --print-certs tablet-tuner-signed.apk > tablet-tuner-signer.txt
           grep -Fx 'Signer #1 certificate SHA-256 digest: 17bb00988f8ac7c2a74109c5e77a834e6c4a34ddcfa2f004efa141377e623fb8' tablet-tuner-signer.txt
           python3 tools/img/build_a17.py --gsi system.img --donor "$DONOR_IMG" --vndk-dir vndk30 --a14fs a14fs \
-            --pixel-phone pixel_stage --platform-keys tablet/tools/pixel --legacy-graphics legacy_graphics --gapps gapps/*.zip --tablet-tuner-apk tablet-tuner-signed.apk $DEV $BAKED --build-tools "$BT" --out system-a17-pixel.img
+            --pixel-phone pixel_stage --platform-keys tablet/tools/pixel --legacy-graphics legacy_graphics --tablet-tuner-apk tablet-tuner-signed.apk $DEV $BAKED --build-tools "$BT" --out system-a17-pixel.img
           rm -rf system.img "$DONOR_IMG" pixel_stage; ls -la *.img; df -h /
 
       - name: Save built system, vendor and graphics donor (a rerun after a later failure skips the build)
@@ -414,7 +416,7 @@ jobs:
       - name: Pinned reviewed kernel
         env:
           GH_TOKEN: ${{ github.token }}
-          KERNEL_TAG_IN: ${{ inputs.kernel_tag }}
+          KERNEL_TAG_IN: ${{ inputs.kernel_tag || 'kernel-4.14.113-perf-20261110-profile1' }}
         run: |
           mkdir kernel
           case "$KERNEL_TAG_IN" in
@@ -478,7 +480,7 @@ jobs:
 
       - name: Final graphics native consumers and namespace closure
         env:
-          EXPERIMENTAL_DIRTY_FLASH: ${{ inputs.experimental_dirty_flash }}
+          EXPERIMENTAL_DIRTY_FLASH: 'false'
         run: |
           graphics_options=()
           if [ "$EXPERIMENTAL_DIRTY_FLASH" = true ]; then
@@ -488,7 +490,7 @@ jobs:
 
       - name: Compress complete files, validate, checksums
         env:
-          RELEASE_TAG: ${{ inputs.tag }}
+          RELEASE_TAG: calyx-candidate-unpublished
         run: |
           mkdir out
           python3 tools/img/make_readback_manifest.py system-a17-pixel.img out/system-readback-manifest.json
@@ -539,7 +541,6 @@ jobs:
           ls -la out
 
       - name: Retain unpublished candidate ROM and verification receipts
-        if: ${{ !inputs.publish }}
         continue-on-error: true
         uses: actions/upload-artifact@v6
         with:
