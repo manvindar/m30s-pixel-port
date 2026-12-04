@@ -481,7 +481,7 @@ jobs:
           done
           [ "$(debugfs -R 'cat /system/etc/selinux/plat_sepolicy.cil' system-a17-pixel.img | grep -c m30s_allall)" = 0 ]
           # Pixel-specific verifier: informational only on Calyx
-          python3 tools/img/verify_pixel_fixes.py system-a17-pixel.img "$BT" image-fixes-verification.json || echo "verify_pixel_fixes failed (Pixel-specific, informational)"
+          python3 tools/img/verify_pixel_fixes.py system-a17-pixel.img "$BT" image-fixes-verification.json || echo '{"status":"failed","note":"verify_pixel_fixes is Pixel-specific; informational for Calyx"}' > image-fixes-verification.json
 
       - name: Evidence - does Calyx SystemUI use the ML back gesture (Pixel SIGILL on Exynos 9611)? Host inspection only
         run: |
