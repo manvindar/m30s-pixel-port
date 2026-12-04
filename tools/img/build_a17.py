@@ -573,6 +573,7 @@ if a.pixel_phone:
     priv_apks += [os.path.join(st, f) + (':system_ext' if f.startswith('system_ext/') else ':product') for f in staged if '/priv-app/' in f and f.endswith('.apk')]
     # Pixel boot animation (made for 1080x2424), fitted to the M30s panel (1080x2340)
     for pz, dsts in (('product/media/bootanimation-pixel.zip', ('bootanimation.zip',)), ('product/media/bootanimation-pixel-dark.zip', ('bootanimation-dark.zip',))):
+        if not os.path.exists(os.path.join(st, pz)): continue    # CalyxOS ships no Pixel boot animation under this name
         fitted = wp(os.path.basename(pz)); py(os.path.join('pixel', 'fit_bootanimation.py'), os.path.join(st, pz), fitted, 1080, 2340)
         for d in dsts: put(fitted, '/system/product/media/' + d, '644')
     # AOSP Provision is a second SETUP_WIZARD activity: with two, the Google wizard never gets the `setup` permissions
