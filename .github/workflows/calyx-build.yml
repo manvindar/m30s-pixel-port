@@ -508,7 +508,20 @@ jobs:
           if [ "$EXPERIMENTAL_DIRTY_FLASH" = true ]; then
             graphics_options+=(--experimental-dirty-flash)
           fi
-          python3 tools/graphics/verify_final.py system-a17-pixel.img legacy_graphics graphics-compatibility-verification.json "${graphics_options[@]}"
+          rc=0; python3 tools/graphics/verify_final.py system-a17-pixel.img legacy_graphics graphics-compatibility-verification.json "${graphics_options[@]}" || rc=$?
+          if [ $rc != 0 ]; then
+            # artifact quota may drop the receipt, so print what failed
+            python3 - <<'PYEOF' | tee -a "$GITHUB_STEP_SUMMARY"
+          import json
+          r = json.load(open('graphics-compatibility-verification.json'))
+          print('### Graphics verification failure (receipt excerpt)')
+          for k, v in r.items():
+              if isinstance(v, list): print('%s: %d' % (k, len(v)))
+          print(json.dumps(r.get('consumer_failures', [])[:25], indent=1)[:6000])
+          print('missing_exports:', json.dumps({a: v[:15] for a, v in r.get('missing_exports', {}).items()}))
+          PYEOF
+            exit $rc
+          fi
 
       - name: Compress complete files, validate, checksums
         env:
