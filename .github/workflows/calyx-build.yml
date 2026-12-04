@@ -303,6 +303,8 @@ jobs:
           unzip -q cx/*/image-*.zip system_ext.img product.img -d cximg && rm -rf cx
           for p in system_ext product; do file cximg/$p.img | grep -qi sparse && { simg2img cximg/$p.img cximg/$p.raw; mv cximg/$p.raw cximg/$p.img; }; done
           python3 -I tools/calyx/stage_calyx_phone.py cximg pixel_stage --keys tablet/tools/pixel --build-tools "$BT"
+          # Calyx SystemUI ships config_useBackGestureML=true; the M30s overlay turns the ML back gesture off (it crashed SystemUI with SIGILL on the Exynos 9611)
+          python3 -I tools/calyx/make_gesture_overlay.py pixel_stage/product/overlay tablet/tools/pixel "$BT" "$ANDROID_HOME/platforms/android-34/android.jar"
           rm -rf cximg; du -sh pixel_stage; df -h /
 
       - name: Restore verified GApps download cache
@@ -474,7 +476,7 @@ jobs:
             { echo "### e2fsck -fn $img"; echo '```'; cat e2fsck-$img.log; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
             [ $rc = 0 ] || exit 1
           done
-          for component in /system/etc/init/03_zram.rc /system/bin/nosensorhog.sh /system/system_ext/priv-app/SystemUI/SystemUI.apk /system/system_ext/priv-app/Settings/Settings.apk /system/system_ext/priv-app/CalyxSetupWizard; do
+          for component in /system/etc/init/03_zram.rc /system/product/overlay/M30sGestureOverlay.apk /system/bin/nosensorhog.sh /system/system_ext/priv-app/SystemUI/SystemUI.apk /system/system_ext/priv-app/Settings/Settings.apk /system/system_ext/priv-app/CalyxSetupWizard; do
             debugfs -R "stat $component" system-a17-pixel.img 2>/dev/null | grep -q '^Inode:' || { echo "MISSING $component"; exit 1; }
           done
           [ "$(debugfs -R 'cat /system/etc/selinux/plat_sepolicy.cil' system-a17-pixel.img | grep -c m30s_allall)" = 0 ]
