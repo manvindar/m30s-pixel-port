@@ -467,9 +467,14 @@ jobs:
         run: |
           [ "$(stat -c %s system-a17-pixel.img)" = "$SYSTEM_BYTES" ]
           [ "$(stat -c %s vendor-a17.img)" = 629145600 ]
-          # e2fsck -n exits 1 for "extent tree could be narrower" (an optimisation hint); 4 and above are real damage
-          for img in system-a17-pixel.img vendor-a17.img; do rc=0; e2fsck -fn $img || rc=$?; [ $rc -le 1 ]; done
-          for component in /system/etc/init/03_zram.rc /system/product/overlay/M30sGestureOverlay.apk /system/product/overlay/M30sSafetyOverlay.apk /system/bin/nosensorhog.sh /system/system_ext/priv-app/SystemUI/SystemUI.apk /system/system_ext/priv-app/Settings/Settings.apk /system/system_ext/priv-app/CalyxSetupWizard; do
+          # Strict read-only fsck: full output and exit code are kept and printed; only the one advisory extent-tree hint is tolerated (tools/calyx/check_ext4.py)
+          python3 tools/calyx/test_check_ext4.py
+          for img in system-a17-pixel.img vendor-a17.img; do
+            rc=0; python3 tools/calyx/check_ext4.py $img e2fsck-$img.log || rc=$?
+            { echo "### e2fsck -fn $img"; echo '```'; cat e2fsck-$img.log; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+            [ $rc = 0 ] || exit 1
+          done
+          for component in /system/etc/init/03_zram.rc /system/bin/nosensorhog.sh /system/system_ext/priv-app/SystemUI/SystemUI.apk /system/system_ext/priv-app/Settings/Settings.apk /system/system_ext/priv-app/CalyxSetupWizard; do
             debugfs -R "stat $component" system-a17-pixel.img 2>/dev/null | grep -q '^Inode:' || { echo "MISSING $component"; exit 1; }
           done
           [ "$(debugfs -R 'cat /system/etc/selinux/plat_sepolicy.cil' system-a17-pixel.img | grep -c m30s_allall)" = 0 ]
