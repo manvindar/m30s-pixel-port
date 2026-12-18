@@ -71,6 +71,7 @@ def main():
     ap.add_argument('candidate', type=Path); ap.add_argument('boot', type=Path); ap.add_argument('output', type=Path)
     ap.add_argument('--source', required=True); ap.add_argument('--run', required=True)
     ap.add_argument('--candidate-boot', action='store_true', help='Beta 5 lineage: preserved Boot is the candidate boot-a17.img (positional boot must be that file); Vendor accepts the candidate hash plus --vendor-sha')
+    ap.add_argument('--preserve-boot-sha', help='candidate lineage: bake THIS installed boot sha256 (64 hex) as the required preserved Boot instead of the candidate boot; no boot image is checked or shipped')
     ap.add_argument('--vendor-sha', action='append', default=[], help='extra accepted installed Vendor sha256 (candidate lineage only)')
     ap.add_argument('--require', action='append', default=[], help='PATH=SHA256 that m30s-fixes-verification.json must list (candidate lineage only)')
     args = ap.parse_args(); c = args.candidate
@@ -99,7 +100,10 @@ def main():
     boot_sha, vendors = BOOT_SHA, VENDOR_SHAS
     if args.candidate_boot:
         boot_sha = raw_hashes['boot-a17.img']; vendors = [raw_hashes['vendor-a17.img'], *args.vendor_sha]
-    if args.boot.stat().st_size != 57671680 or digest(args.boot) != boot_sha:
+    if args.preserve_boot_sha:
+        if not args.candidate_boot: raise RuntimeError('--preserve-boot-sha needs --candidate-boot')
+        boot_sha = args.preserve_boot_sha
+    elif args.boot.stat().st_size != 57671680 or digest(args.boot) != boot_sha:
         raise RuntimeError('Verified boot identity mismatch')
     expected = raw_hashes['system-a17-pixel.img']
     source_archive = c / 'system-a17-pixel.img.xz'
@@ -123,13 +127,13 @@ def main():
         if z.testzip() is not None: raise RuntimeError('TWRP archive CRC failure')
         verify_zip_system(z, expected)
     # Retain the complete archive beside the complete ZIP; neither is split.
-    shutil.copy2(args.boot, out / ('boot-a17.img' if args.candidate_boot else 'boot-acpm-fixed.img'))
+    if not args.preserve_boot_sha: shutil.copy2(args.boot, out / ('boot-a17.img' if args.candidate_boot else 'boot-acpm-fixed.img'))
     for name in ['vendor-a17.img.xz', 'vbmeta-disabled.img', 'build-receipt.json',
                  'graphics-compatibility-verification.json', 'image-fixes-verification.json', 'm30s-fixes-verification.json',
                  'system-readback-manifest.json']:
         shutil.copy2(c / name, out / name)
     (out / 'IMAGE-SHA256SUMS').write_text(f'{expected}  system-a17-pixel.img\n' +
-        f"{raw_hashes['vendor-a17.img']}  vendor-a17.img\n" + f"{boot_sha}  {'boot-a17.img' if args.candidate_boot else 'boot-acpm-fixed.img'}\n" +
+        f"{raw_hashes['vendor-a17.img']}  vendor-a17.img\n" + (f"{boot_sha}  {'boot-a17.img' if args.candidate_boot else 'boot-acpm-fixed.img'}\n" if not args.preserve_boot_sha else '') +
         f"{raw_hashes['vbmeta-disabled.img']}  vbmeta-disabled.img\n")
     archive_sha = digest(archive)
     if archive.stat().st_size >= RELEASE_FILE_LIMIT:

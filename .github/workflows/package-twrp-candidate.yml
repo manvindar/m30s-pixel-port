@@ -4,7 +4,7 @@ name: Package unpublished TWRP candidate
 on:
   # ponytail: dispatch needs the file on the default branch; until merged, a push to this branch runs the Beta 5 defaults below
   push:
-    branches: [strat-beta5-qpr3]
+    branches: [strat-beta6-qpr3]
     paths: ['.github/workflows/package-twrp-candidate.yml']
   workflow_dispatch:
     inputs:
@@ -14,6 +14,10 @@ on:
       candidate_source:
         description: Full candidate source commit
         required: true
+      boot_sha:
+        description: Installed Boot sha256 (full 64 hex) the installer must find; the phone's current boot, preserved
+        required: false
+        default: 95a51c57d70358209ba9ef003285eb77248d04f66fb3d14ffb16a95bbbe12190
       vendor_sha:
         description: Extra accepted installed Vendor sha256 (full 64 hex), e.g. the phone's current vendor
         required: false
@@ -31,8 +35,9 @@ jobs:
     timeout-minutes: 60
     env:
       GH_TOKEN: ${{ github.token }}
-      CANDIDATE_RUN: ${{ inputs.candidate_run || '46972001155' }}
-      CANDIDATE_SOURCE: ${{ inputs.candidate_source || '0442c8a50def7fbfbc60d2e243c53ae3987b3967' }}
+      CANDIDATE_RUN: ${{ inputs.candidate_run || '50334777703' }}
+      CANDIDATE_SOURCE: ${{ inputs.candidate_source || '50235fc8a0cfbb678b6b2a03aafce0aaec2f4753' }}
+      BOOT_SHA: ${{ inputs.boot_sha || '95a51c57d70358209ba9ef003285eb77248d04f66fb3d14ffb16a95bbbe12190' }}
       VENDOR_SHA: ${{ inputs.vendor_sha || '268f2ce1261455e234b35479c925210f11f28035dd50a644113d137ab1423e6e' }}
       REQUIRE_FILES: ${{ inputs.require_files || '/system/app/TabletRomTuner/TabletRomTuner.apk=0187109a04d6 /system/bin/m30s_tunerd.sh=37e947be2a03' }}
     steps:
@@ -52,7 +57,7 @@ jobs:
       - name: Regression checks, package and verify ZIP
         run: |
           python3 -m unittest discover -s tools/release -v
-          args=(--candidate-boot --source "$CANDIDATE_SOURCE" --run "$CANDIDATE_RUN")
+          args=(--candidate-boot --preserve-boot-sha "$BOOT_SHA" --source "$CANDIDATE_SOURCE" --run "$CANDIDATE_RUN")
           for r in $REQUIRE_FILES; do args+=(--require "$r"); done
           [ -z "$VENDOR_SHA" ] || args+=(--vendor-sha "$VENDOR_SHA")
           python3 tools/release/package_twrp.py candidate candidate/boot-a17.img out "${args[@]}"
@@ -70,7 +75,7 @@ jobs:
           cat ZIP-SHA256SUMS package-receipt.json
       - uses: actions/upload-artifact@v6
         with:
-          name: m30s-a17-twrp-candidate-${{ inputs.candidate_run || '46972001155' }}
+          name: m30s-a17-twrp-candidate-${{ inputs.candidate_run || '50334777703' }}
           path: |
             out/M30s-A17-TWRP-system-upgrade.zip
             out/package-receipt.json
