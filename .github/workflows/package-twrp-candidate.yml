@@ -21,7 +21,7 @@ on:
       vendor_sha:
         description: Extra accepted installed Vendor sha256 (full 64 hex), e.g. the phone's current vendor
         required: false
-        default: 268f2ce1261455e234b35479c925210f11f28035dd50a644113d137ab1423e6e
+        default: 8a291457410f78c126a0b6627a276c75d93d57eaf389d21cc18ed851aadf8470
       require_files:
         description: "Space-separated PATH=SHA256PREFIX pins that must be baked (default: vc7 tuner APK and v2.4 daemon)"
         required: false
@@ -38,7 +38,7 @@ jobs:
       CANDIDATE_RUN: ${{ inputs.candidate_run || '50334777703' }}
       CANDIDATE_SOURCE: ${{ inputs.candidate_source || '50235fc8a0cfbb678b6b2a03aafce0aaec2f4753' }}
       BOOT_SHA: ${{ inputs.boot_sha || '95a51c57d70358209ba9ef003285eb77248d04f66fb3d14ffb16a95bbbe12190' }}
-      VENDOR_SHA: ${{ inputs.vendor_sha || '268f2ce1261455e234b35479c925210f11f28035dd50a644113d137ab1423e6e' }}
+      VENDOR_SHA: ${{ inputs.vendor_sha || '8a291457410f78c126a0b6627a276c75d93d57eaf389d21cc18ed851aadf8470' }}
       REQUIRE_FILES: ${{ inputs.require_files || '/system/app/TabletRomTuner/TabletRomTuner.apk=0187109a04d6 /system/bin/m30s_tunerd.sh=37e947be2a03' }}
     steps:
       - uses: actions/checkout@v7
@@ -75,7 +75,8 @@ jobs:
         run: |
           args=(--candidate-boot --preserve-boot-sha "$BOOT_SHA" --source "$CANDIDATE_SOURCE" --run "$CANDIDATE_RUN")
           for r in $REQUIRE_FILES; do args+=(--require "$r"); done
-          [ -z "$VENDOR_SHA" ] || args+=(--vendor-sha "$VENDOR_SHA")
+          [ -n "$VENDOR_SHA" ] || { echo "vendor_sha required (evidence-based allowlist)"; exit 1; }
+          args+=(--vendor-sha "$VENDOR_SHA" --exclusive-vendor)
           python3 tools/release/package_twrp.py candidate candidate/boot-a17.img out --xzdec xzdec "${args[@]}"
           cd out
           unzip -l M30s-A17-TWRP-system-upgrade.zip

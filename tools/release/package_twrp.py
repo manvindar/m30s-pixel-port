@@ -73,6 +73,7 @@ def main():
     ap.add_argument('candidate', type=Path); ap.add_argument('boot', type=Path); ap.add_argument('output', type=Path)
     ap.add_argument('--source', required=True); ap.add_argument('--run', required=True)
     ap.add_argument('--candidate-boot', action='store_true', help='Beta 5 lineage: preserved Boot is the candidate boot-a17.img (positional boot must be that file); Vendor accepts the candidate hash plus --vendor-sha')
+    ap.add_argument('--exclusive-vendor', action='store_true', help='candidate lineage: accept ONLY the --vendor-sha values (evidence-based installed vendors), not the candidate build vendor')
     ap.add_argument('--xzdec', type=Path, required=True, help='static aarch64 xz decoder shipped inside the ZIP (recovery has no xz)')
     ap.add_argument('--preserve-boot-sha', help='candidate lineage: bake THIS installed boot sha256 (64 hex) as the required preserved Boot instead of the candidate boot; no boot image is checked or shipped')
     ap.add_argument('--vendor-sha', action='append', default=[], help='extra accepted installed Vendor sha256 (candidate lineage only)')
@@ -102,7 +103,8 @@ def main():
                       (line.split(maxsplit=1) for line in (c / 'IMAGE-SHA256SUMS').read_text().splitlines()))
     boot_sha, vendors = BOOT_SHA, VENDOR_SHAS
     if args.candidate_boot:
-        boot_sha = raw_hashes['boot-a17.img']; vendors = [raw_hashes['vendor-a17.img'], *args.vendor_sha]
+        boot_sha = raw_hashes['boot-a17.img']; vendors = [*([] if args.exclusive_vendor else [raw_hashes['vendor-a17.img']]), *args.vendor_sha]
+        if not vendors: raise RuntimeError('No accepted Vendor hash')
     if args.preserve_boot_sha:
         if not args.candidate_boot: raise RuntimeError('--preserve-boot-sha needs --candidate-boot')
         boot_sha = args.preserve_boot_sha
