@@ -150,7 +150,7 @@ def main():
         'complete_reconstructed_twrp_zip_sha256': archive_sha,
         'system_bytes': size, 'boot_sha256': boot_sha, 'accepted_vendor_sha256': vendors, 'xzdec_sha256': xz_sha, 'graphics_acceptance': False,
         'ci_profile1_boot_replaced': not args.candidate_boot, 'original_ci_boot_sha256': raw_hashes['boot-a17.img'],
-        'build_receipt_scope': ('Original CI System/Vendor/VBMETA/Boot; Boot is the candidate boot, preserved on the phone' if args.candidate_boot else 'Original CI System/Vendor/VBMETA; CI baseline Boot replaced by separately verified fixed Boot'),
+        'build_receipt_scope': ('System-only package. Only the CI System image is shipped; the installer writes nothing else. Boot and vendor are NOT shipped: the installer requires the already-installed boot (boot_sha256) and vendor (accepted_vendor_sha256) and leaves them untouched. The CI boot/vendor/vbmeta hashes are listed for provenance only and are not what the phone runs.' if args.preserve_boot_sha else 'Original CI System/Vendor/VBMETA/Boot; Boot is the candidate boot, preserved on the phone' if args.candidate_boot else 'Original CI System/Vendor/VBMETA; CI baseline Boot replaced by separately verified fixed Boot'),
         'final_kernel_provenance': None if args.candidate_boot else 'kernel-provenance.json',
         'exact_rebuilt_system_device_tested': False, 'twrp_installer_device_tested': False,
         'installer_scope': 'system-only; preserves boot/vendor/data; never auto-reboots',
