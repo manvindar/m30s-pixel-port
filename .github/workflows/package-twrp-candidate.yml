@@ -32,7 +32,7 @@ permissions:
 jobs:
   package:
     runs-on: ubuntu-24.04
-    timeout-minutes: 60
+    timeout-minutes: 150
     env:
       GH_TOKEN: ${{ github.token }}
       CANDIDATE_RUN: ${{ inputs.candidate_run || '50334777703' }}
@@ -52,15 +52,31 @@ jobs:
           assert r['head_sha'] == os.environ['CANDIDATE_SOURCE']
           assert r['path'] == '.github/workflows/build-image.yml'
           PY
+      - name: Tools and recovery-compatible decoder (static aarch64 xz 5.4.6, pinned)
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq gcc-aarch64-linux-gnu qemu-user-static unzip xz-utils file >/dev/null
+          curl -sL --fail --retry 5 -o xz.tar.xz https://github.com/tukaani-project/xz/releases/download/v5.4.6/xz-5.4.6.tar.xz
+          echo "b92d4e3a438affcf13362a1305cd9d94ed47ddda22e456a42791e630a5644f5c  xz.tar.xz" | sha256sum -c -
+          tar xf xz.tar.xz && cd xz-5.4.6
+          ./configure --host=aarch64-linux-gnu --disable-shared --enable-static --disable-nls --disable-doc --disable-scripts --disable-xz --disable-lzmainfo --disable-lzmadec CFLAGS=-O2 LDFLAGS=-static >/dev/null
+          make -j4 -C src/liblzma >/dev/null && make -j4 -C src/xzdec LDFLAGS=-all-static >/dev/null
+          cp src/xzdec/xzdec ../xzdec && cd .. && aarch64-linux-gnu-strip xzdec
+          file xzdec; file xzdec | grep -q 'ARM aarch64' && file xzdec | grep -q 'statically linked'
+          qemu-aarch64-static ./xzdec --version | head -2
+          sha256sum xzdec; ls -l xzdec
+      - name: Installer flow tests incl. real 5033164800-byte geometry (stream over 4 GiB)
+        run: |
+          python3 -m unittest discover -s tools/release -v
+          M30S_BIG_TEST=1 python3 -m unittest discover -s tools/release -p 'test_twrp_installer.py' -v
+          df -h / | tail -1
       - name: Download candidate
         run: gh run download "$CANDIDATE_RUN" -R "$GITHUB_REPOSITORY" -n "m30s-a17-pixel-candidate-$CANDIDATE_RUN" -D candidate
       - name: Regression checks, package and verify ZIP
         run: |
-          python3 -m unittest discover -s tools/release -v
           args=(--candidate-boot --preserve-boot-sha "$BOOT_SHA" --source "$CANDIDATE_SOURCE" --run "$CANDIDATE_RUN")
           for r in $REQUIRE_FILES; do args+=(--require "$r"); done
           [ -z "$VENDOR_SHA" ] || args+=(--vendor-sha "$VENDOR_SHA")
-          python3 tools/release/package_twrp.py candidate candidate/boot-a17.img out "${args[@]}"
+          python3 tools/release/package_twrp.py candidate candidate/boot-a17.img out --xzdec xzdec "${args[@]}"
           cd out
           unzip -l M30s-A17-TWRP-system-upgrade.zip
           unzip -tq M30s-A17-TWRP-system-upgrade.zip
@@ -68,9 +84,17 @@ jobs:
           bash -n /tmp/update-binary
           # scope: the only write target is the system partition; no format tools, no storage paths, three by-name references
           [ "$(grep -c 'of=' /tmp/update-binary)" = 1 ]; grep -q 'dd of="\$SYSTEM"' /tmp/update-binary
-          ! grep -nE 'mkfs|mke2fs|make_ext4fs|sgdisk|parted|/sdcard|/external_sd|/data/|rm -' /tmp/update-binary
+          ! grep -nE 'mkfs|mke2fs|make_ext4fs|sgdisk|parted|/sdcard|/external_sd|/data/' /tmp/update-binary
+          [ -z "$(grep -E 'rm ' /tmp/update-binary | grep -v '"\$S"')" ]   # the only rm is on the installer's own /tmp status dir
+          ! grep -n 'head -c\|xzcat\|pipefail' /tmp/update-binary | grep -v '^[0-9]*:#'
           [ "$(grep -c 'by-name/' /tmp/update-binary)" = 3 ]
           grep -q 'SM-M307F' /tmp/update-binary; grep -q 'ro.product.device)" = m30s' /tmp/update-binary; grep -q 5033164800 /tmp/update-binary
+          [ "$(stat -c %s M30s-A17-TWRP-system-upgrade.zip)" -lt 2147483648 ] || { echo 'ZIP is not below 2 GiB'; exit 1; }
+          # the shipped aarch64 decoder (qemu) over the shipped stream must reproduce the verified system image
+          mkdir ../chk && unzip -p M30s-A17-TWRP-system-upgrade.zip xzdec > ../chk/xzdec && chmod 755 ../chk/xzdec
+          want=$(unzip -p M30s-A17-TWRP-system-upgrade.zip system.sha256)
+          got=$(unzip -p M30s-A17-TWRP-system-upgrade.zip system.img.xz | qemu-aarch64-static ../chk/xzdec -dc | sha256sum | cut -d' ' -f1)
+          echo "want $want"; echo "got  $got"; [ "$want" = "$got" ]
           sha256sum M30s-A17-TWRP-system-upgrade.zip package-receipt.json IMAGE-SHA256SUMS > ZIP-SHA256SUMS
           cat ZIP-SHA256SUMS package-receipt.json
       - uses: actions/upload-artifact@v6
