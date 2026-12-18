@@ -5,7 +5,7 @@ WebView and the Pixel config overlays and boot animation. Adapted from the table
 usage: stage_pixel_phone.py FACTORY.zip OUT_DIR [--keys DIR] [--build-tools DIR] [--e2fs DIR] [--images DIR]   (--only TEXT: partial run (repeatable); --images: directory that already holds the unpacked product.img and system_ext.img)
 The apps that need the platform certificate (SystemUI, Settings, launcher) are re-signed with the public AOSP platform test key (the GSI's platform certificate, zipalign first); every other app keeps Google's signature.
 oat/, *.prof and fsverity metadata are left out (compiled for another boot image)."""
-import argparse, glob, os, shutil, subprocess, sys, tempfile, zipfile
+import argparse, glob, os, re, shutil, subprocess, sys, tempfile, zipfile
 HERE = os.path.dirname(os.path.abspath(__file__))
 ap = argparse.ArgumentParser(); ap.add_argument('factory'); ap.add_argument('out'); ap.add_argument('--keys', default=HERE); ap.add_argument('--build-tools'); ap.add_argument('--e2fs'); ap.add_argument('--images'); ap.add_argument('--only', action='append', help='partial run, repeatable: stage just the PKGS/FILES whose destination contains this text (no DIRS, no re-signing), to add apps to an existing stage dir')
 ap.add_argument('--safety-keys', default=os.environ.get('SAFETY_KEYS'), help='directory containing the official public AOSP SafetyCenter resource test identity')
@@ -83,6 +83,16 @@ def dump(img, src, dst):
 def rdump(img, src, dst):
     os.makedirs(dst, exist_ok=True)
     r = sh(os.path.join(E2, 'debugfs'), '-R', f'rdump {src} {dst}', img)
+    if not os.path.isdir(os.path.join(dst, os.path.basename(src))):
+        # versioned Pixel app directories (Name_<versioncode>) change between builds: accept exactly one same-name entry with another version, and say so
+        m = re.match(r'^(.*)/([^/]+)_(\d+)$', src)
+        if m:
+            ls = sh(os.path.join(E2, 'debugfs'), '-R', f'ls -p {m.group(1)}', img).stdout
+            names = {x.split('/')[5] for x in ls.splitlines() if x.count('/') >= 6}
+            cand = sorted(n for n in names if re.fullmatch(re.escape(m.group(2)) + r'_\d+', n))
+            assert len(cand) == 1, f'{src} not found in {img}; candidates {cand}'
+            print(f'VERSION-DRIFT {src} -> {m.group(1)}/{cand[0]}'); src = f'{m.group(1)}/{cand[0]}'
+            r = sh(os.path.join(E2, 'debugfs'), '-R', f'rdump {src} {dst}', img)
     inner = os.path.join(dst, os.path.basename(src))                      # rdump creates DST/<basename>
     assert os.path.isdir(inner), f'{src} not found in {img}: {r.stderr[-200:]}'
     for r_, ds, fs in os.walk(inner, topdown=True):
