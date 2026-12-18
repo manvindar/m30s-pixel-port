@@ -1,19 +1,19 @@
 {
   "version": "17",
-  "channel": "Android 17 QPR3 Beta 5",
-  "build_id": "DP11.261109.008",
-  "release_date": "2026-12-01",
-  "security_patch_level": "November 2026",
+  "channel": "Android 17 QPR3 Beta 6",
+  "build_id": "DP11.261109.014",
+  "release_date": "2026-12-16",
+  "security_patch_level": "December 2026",
   "gsi": {
     "architecture": "arm64",
-    "url": "https://dl.google.com/developers/android/cinnamonbun/images/gsi/aosp_arm64-exp-DP11.261109.008-17035420-a06d64a4.zip",
-    "sha256": "a06d64a4e534c4d73c8efeeb06e03d90dfbbde991fc26ec9fb429c88da44a7b9",
+    "url": "https://dl.google.com/developers/android/cinnamonbun/images/gsi/aosp_arm64-exp-DP11.261109.014-17195202-6a390c91.zip",
+    "sha256": "6a390c9144cfdd6f76bbb9094d26ac350917c4958387526b2bd30a47199567dd",
     "source": "https://developer.android.com/topic/generic-system-image/releases#17-qpr3-beta"
   },
   "pixel_factory": {
     "device": "Pixel 9a (tegu)",
-    "url": "https://dl.google.com/developers/android/cinnamonbun/images/factory/tegu_beta-dp11.261109.008-factory-7532c64e.zip",
-    "sha256": "7532c64eed8388f41bff7f8f7101b479a5b84e77211c3163c43495ba9e08fd61",
+    "url": "https://dl.google.com/developers/android/cinnamonbun/images/factory/tegu_beta-dp11.261109.014-factory-65b78649.zip",
+    "sha256": "65b786491d603ecbea73fea2e23fd0e3ff0a8fabf74aa51463d6cc668aa1370b",
     "source": "https://developer.android.com/about/versions/17/qpr3/download"
   },
   "latest_stable_listed": {
@@ -22,7 +22,7 @@
     "release_date": "2026-09-17"
   },
   "kernel_tag": "kernel-4.14.113-perf-20261110-profile1",
-  "previous_build_id": "DP11.261030.003",
+  "previous_build_id": "DP11.261109.008",
   "device_validation": "This exact build has not been flashed or boot-tested.",
   "legacy_graphics": {
     "build_id": "DP11.261016.003",

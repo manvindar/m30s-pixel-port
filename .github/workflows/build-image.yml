@@ -28,18 +28,18 @@ permissions:
 
 env:
   INPUT_REPO: manvindar/m30s-pixel-port
-  ANDROID_BUILD: DP11.261109.008
-  ANDROID_CHANNEL: Android 17 QPR3 Beta 5
-  ANDROID_RELEASE_DATE: '2026-12-01'
-  GSI_URL: https://dl.google.com/developers/android/cinnamonbun/images/gsi/aosp_arm64-exp-DP11.261109.008-17035420-a06d64a4.zip
-  GSI_ZIP_SHA256: a06d64a4e534c4d73c8efeeb06e03d90dfbbde991fc26ec9fb429c88da44a7b9
+  ANDROID_BUILD: DP11.261109.014
+  ANDROID_CHANNEL: Android 17 QPR3 Beta 6
+  ANDROID_RELEASE_DATE: '2026-12-16'
+  GSI_URL: https://dl.google.com/developers/android/cinnamonbun/images/gsi/aosp_arm64-exp-DP11.261109.014-17195202-6a390c91.zip
+  GSI_ZIP_SHA256: 6a390c9144cfdd6f76bbb9094d26ac350917c4958387526b2bd30a47199567dd
   DONOR_URL: https://sourceforge.net/projects/misterztr-gsi/files/LineageOS/Android%2016/LineageOS-23.2-20260524-GAPPS-EXT4-GSI.7z/download
   DONOR_7Z_SHA256: 22b3c069445cc3d54819361a1636f7b27ff455dc547f300b868cecddb1b2e22d
   DONOR_IMG: LineageOS-23.2-20260524-GAPPS-EXT4-GSI.img
   CRDROID_URL: https://github.com/naz664/crDroid_gsi/releases/download/v2025.03.08/crDroid-10.13-arm64_bgN-slim-Unofficial.img.xz
   CRDROID_SHA256: 0a403c4de120adbb15e7219f7c2acc59337e6d7fc995eaf4ace7e9267e25a0dc
-  FACTORY_URL: https://dl.google.com/developers/android/cinnamonbun/images/factory/tegu_beta-dp11.261109.008-factory-7532c64e.zip
-  FACTORY_SHA256: 7532c64eed8388f41bff7f8f7101b479a5b84e77211c3163c43495ba9e08fd61
+  FACTORY_URL: https://dl.google.com/developers/android/cinnamonbun/images/factory/tegu_beta-dp11.261109.014-factory-65b78649.zip
+  FACTORY_SHA256: 65b786491d603ecbea73fea2e23fd0e3ff0a8fabf74aa51463d6cc668aa1370b
   GAPPS_TAG: MindTheGapps-16.0.0-arm64-20261023_034858
   GAPPS_ZIP_SHA256: 6929593937cd85541228e4e5db9cbb5455338bf33c75eabf610de632ac155810
   # Baked compiled code (docs/superpowers/specs/2026-11-25-baked-precompiled-apps-design.md): release asset baked-oat-<DP build>.tar.zst made by tools/img/make_baked_seed.py on a phone running the
@@ -561,6 +561,15 @@ jobs:
           compression-level: 0
           retention-days: 7
           if-no-files-found: error
+
+      - name: Retain candidate as PRIVATE draft release (private repo only)
+        if: ${{ !inputs.publish }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          [ "$(gh repo view "$GITHUB_REPOSITORY" --json isPrivate -q .isPrivate)" = true ] || { echo 'repo is not private; skipping'; exit 0; }
+          gh release create "$TAG" -R "$GITHUB_REPOSITORY" out/* --draft --prerelease --target "$GITHUB_SHA" --title "M30s A17 QPR3 Beta 6 candidate $TAG (private, unpublished, untested)" --notes "Private candidate, never booted. Graphics review bypassed when experimental_dirty_flash=true. Not device-safe. Public AOSP test keys."
 
       - name: Publish public experimental release
         if: ${{ inputs.publish }}
