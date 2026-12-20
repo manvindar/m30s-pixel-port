@@ -305,6 +305,12 @@ jobs:
           python3 tools/downloads/verified_input.py "$FACTORY_URL" "$FACTORY_SHA256" download-cache/pixel/factory.zip
           python3 tools/downloads/verified_input.py "https://github.com/iBotPeaches/Apktool/releases/download/v3.0.3/apktool_3.0.3.jar" dbf930b076c6b9be08d57c449cacefc3bdd6b71ebd59b3066fc0e1f5b14f9423 download-cache/apktool_3.0.3.jar
           python3 tools/pixel/stage_pixel_phone.py download-cache/pixel/factory.zip pixel_stage --keys tablet/tools/pixel --build-tools "$BT" --apktool "$PWD/download-cache/apktool_3.0.3.jar"
+          S=pixel_stage/system_ext/priv-app/Settings/Settings.apk
+          "$BT/apksigner" verify --print-certs "$S" | tee settings-cert.txt
+          grep -q "c8a2e9bccf597c2fb6dc66bee293fc13f2fc47ec77bc6b2b0d52c11f51192ab8" settings-cert.txt || { echo "Settings is not signed with the AOSP platform certificate" >&2; exit 1; }
+          # the patch tool refuses an already patched APK (its guard sees a changed method body): that refusal proves the staged APK carries the patch
+          if python3 tools/pixel/patch_settings_memusage.py "$S" "$RUNNER_TEMP/x.apk" "$PWD/download-cache/apktool_3.0.3.jar" 2>settings-reapply.txt; then echo "Settings patch missing from staged APK" >&2; exit 1; fi
+          grep -q "differs from the known upstream body" settings-reapply.txt || { cat settings-reapply.txt >&2; exit 1; }
           du -sh pixel_stage; df -h /
 
       - name: Save verified pixel archive cache
