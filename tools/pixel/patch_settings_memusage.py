@@ -51,6 +51,9 @@ NEW = HEAD + '''
 def method_of(s):
     i = s.index(HEAD); j = s.index('.end method', i)
     return s[i:j]
+def canon(m):      # baksmali renames labels on re-decode; compare with labels numbered by first appearance
+    names = {}
+    return re.sub(r'(?<=[\s,]):[A-Za-z_]\w*(?=\s|$)', lambda x: names.setdefault(x.group(), f':L{len(names)}'), m)
 def norm(m): return '\n'.join(l.rstrip() for l in m.splitlines() if l.strip() and not l.strip().startswith('.line'))
 def main(src, dst, jar):
     z = zipfile.ZipFile(src)
@@ -68,11 +71,23 @@ def main(src, dst, jar):
         h = hashlib.sha256(norm(method_of(s)).encode()).hexdigest()
         assert h == EXPECTED_SHA256, f'lambda$updateState$0 differs from the known upstream body ({h}); not patching'
         assert 'refreshStats' in method_of(s)
-        open(p, 'w').write(s.replace(method_of(s), NEW, 1))
+        orig = method_of(s)
+        open(p, 'w').write(s.replace(orig, NEW + orig[len(HEAD):], 1))      # guard, then the untouched original body after :m30s_pss_on
         built = os.path.join(t, 'built.apk')
         subprocess.run(['java', '-jar', jar, 'b', tree, '-o', built], check=True, capture_output=True)
         newdex = zipfile.ZipFile(built).read('classes.dex')
         assert b'force_enable_pss_profiling' in newdex
+        # re-decode the rebuilt dex and check both control-flow paths: guard prefix, then the original body byte-for-byte, ending in return-void
+        chk = os.path.join(t, 'chk.apk')
+        with zipfile.ZipFile(chk, 'w') as cz:
+            cz.writestr('AndroidManifest.xml', z.read('AndroidManifest.xml')); cz.writestr('classes.dex', newdex)
+        subprocess.run(['java', '-jar', jar, 'd', '-r', '-f', chk, '-o', os.path.join(t, 'chk')], check=True, capture_output=True)
+        m = canon(norm(method_of(open(os.path.join(t, 'chk', sd, REL)).read())))
+        want = canon(norm(NEW + orig[len(HEAD):]))
+        if os.environ.get('M30S_DBG'): open(os.environ['M30S_DBG'], 'w').write(m + '\n=====\n' + want)
+        assert m == want, 'rebuilt method differs from guard + original body'
+        assert 'refreshStats' in m and m.index(':L0\n') < m.index('refreshStats') and m.rstrip().endswith('return-void'), 'profiling-on path lost'
+        assert m.count('return-void') == 2 and 'refreshStats' in m
         with zipfile.ZipFile(dst, 'w') as zo:
             for i in z.infolist():
                 if re.fullmatch(r'META-INF/([^/]+\.(SF|RSA|DSA|EC)|MANIFEST\.MF)', i.filename): continue          # only the old signature files are void (the caller re-signs); META-INF/services etc. stay
