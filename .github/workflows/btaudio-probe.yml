@@ -51,8 +51,8 @@ jobs:
         run: |
           cd ~/aosp
           set +e
-          source build/envsetup.sh 2>&1 | tail -3
-          lunch aosp_arm64-trunk_staging-userdebug 2>&1 | tail -3
+          source build/envsetup.sh > /tmp/envsetup.log 2>&1; tail -3 /tmp/envsetup.log   # no pipe: a piped source runs in a subshell and loses lunch/m
+          lunch aosp_arm64-trunk_staging-userdebug > /tmp/lunch.log 2>&1; tail -5 /tmp/lunch.log
           export ALLOW_MISSING_DEPENDENCIES=true
-          m -j4 hidl-gen 2>&1 | tail -60
+          m -j4 hidl-gen > /tmp/m.log 2>&1; echo "m exit=$?"; tail -60 /tmp/m.log; df -h / | tail -1
           ls -l out/host/linux-x86/bin/hidl-gen
