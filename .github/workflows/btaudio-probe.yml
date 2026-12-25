@@ -25,14 +25,14 @@ jobs:
         run: |
           mkdir -p ~/aosp && cd ~/aosp
           git config --global user.name ci && git config --global user.email ci@example.invalid
-          ~/bin/repo init -u https://android.googlesource.com/platform/manifest -b android16-release --depth=1 --partial-clone --clone-filter=blob:limit=5M --no-tags -q <<< "n"
-          ~/bin/repo sync -c -j8 --no-tags --no-clone-bundle -q $(cat $GITHUB_WORKSPACE/tools/btaudio/projects.txt) 2>&1 | tail -15
+          ~/bin/repo init -u https://android.googlesource.com/platform/manifest -b android16-release --depth=1 --partial-clone --clone-filter=blob:limit=5M --no-tags -g default,-device,-darwin,-mips -q <<< "n"
+          ~/bin/repo sync -c -j12 --no-tags --no-clone-bundle -q 2>&1 | tail -15
           du -sh ~/aosp; df -h / | tail -1
       - name: Build hidl-gen with Soong
         run: |
           cd ~/aosp
           set +e
-          source build/envsetup.sh >/dev/null 2>&1
+          source build/envsetup.sh 2>&1 | tail -3
           lunch aosp_arm64-trunk_staging-userdebug 2>&1 | tail -3
           export ALLOW_MISSING_DEPENDENCIES=true
           m -j4 hidl-gen 2>&1 | tail -60
