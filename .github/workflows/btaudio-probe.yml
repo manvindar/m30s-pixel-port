@@ -21,14 +21,27 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install -y -qq git-core gnupg flex bison build-essential zip curl zlib1g-dev libc6-dev-i386 x11proto-core-dev libx11-dev lib32z1-dev libgl1-mesa-dev libxml2-utils xsltproc unzip fontconfig python3 rsync libncurses6 >/dev/null
           mkdir -p ~/bin && curl -sfL https://storage.googleapis.com/git-repo-downloads/repo -o ~/bin/repo && chmod +x ~/bin/repo
-      - name: Sync only the projects the probe needs
+      - name: Sync trimmed android16-release (progress logged)
+        timeout-minutes: 100
         run: |
           mkdir -p ~/aosp && cd ~/aosp
           git config --global user.name ci && git config --global user.email ci@example.invalid
-          ~/bin/repo init -u https://android.googlesource.com/platform/manifest -b android16-release --depth=1 --partial-clone --clone-filter=blob:limit=5M --no-tags -g default,-device,-darwin,-mips -q <<< "n"
-          ~/bin/repo sync -c -j12 --no-tags --no-clone-bundle -q 2>&1 | tail -15
+          ~/bin/repo init -u https://android.googlesource.com/platform/manifest -b android16-release --depth=1 --partial-clone --clone-filter=blob:limit=5M --no-tags -g default,-device,-darwin,-mips <<< "n"
+          # drop projects irrelevant to hidl-gen / the audio HAL build (trim list is conservative; Soong runs with ALLOW_MISSING_DEPENDENCIES)
+          python3 - <<'PY'
+          import re,xml.etree.ElementTree as ET
+          f='.repo/manifests/default.xml'; t=ET.parse(f); r=t.getroot()
+          drop=re.compile(r'^(device/|kernel/|packages/apps/|packages/inputmethods/|packages/wallpapers/|packages/screensavers/|platform_testing|cts|test/|developers/|pdk|external/(chromium|webrtc|tensorflow|tflite)|prebuilts/(android-emulator|fuchsia_sdk|qemu-kernel|gdb|vndk|abi-dumps|bazel|cmdline-tools|sdk|tools|studio))')
+          n=0
+          for p in list(r.findall('project')):
+              if drop.match(p.get('path') or p.get('name')): r.remove(p); n+=1
+          t.write(f); print('removed projects:',n,'kept:',len(r.findall('project')))
+          PY
+          ( while true; do sleep 120; echo "[progress $(date -u +%H:%M)] .repo=$(du -sm .repo 2>/dev/null|cut -f1)MB tree=$(du -sm . 2>/dev/null|cut -f1)MB disk-free=$(df -m / | awk 'NR==2{print $4}')MB"; done ) &
+          ~/bin/repo sync -c -j8 --no-tags --no-clone-bundle --fail-fast 2>&1 | grep -vE '^\s*$' | awk '{print strftime("[%H:%M:%S]"), $0; fflush()}' | tail -n 400
           du -sh ~/aosp; df -h / | tail -1
       - name: Build hidl-gen with Soong
+        if: success()
         run: |
           cd ~/aosp
           set +e
