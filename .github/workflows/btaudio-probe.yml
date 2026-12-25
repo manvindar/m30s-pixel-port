@@ -26,7 +26,7 @@ jobs:
         run: |
           mkdir -p ~/aosp && cd ~/aosp
           git config --global user.name ci && git config --global user.email ci@example.invalid
-          ~/bin/repo init -u https://android.googlesource.com/platform/manifest -b android16-release --depth=1 --partial-clone --clone-filter=blob:limit=5M --no-tags -g default,-device,-darwin,-mips <<< "n"
+          ~/bin/repo init -u https://android.googlesource.com/platform/manifest -b android16-release --depth=1 --no-tags -g default,-device,-darwin,-mips <<< "n"
           # drop projects irrelevant to hidl-gen / the audio HAL build (trim list is conservative; Soong runs with ALLOW_MISSING_DEPENDENCIES)
           python3 - <<'PY'
           import re,xml.etree.ElementTree as ET
@@ -38,7 +38,13 @@ jobs:
           t.write(f); print('removed projects:',n,'kept:',len(r.findall('project')))
           PY
           ( while true; do sleep 120; echo "[progress $(date -u +%H:%M)] .repo=$(du -sm .repo 2>/dev/null|cut -f1)MB tree=$(du -sm . 2>/dev/null|cut -f1)MB disk-free=$(df -m / | awk 'NR==2{print $4}')MB"; done ) &
-          ~/bin/repo sync -c -j8 --no-tags --no-clone-bundle --fail-fast 2>&1 | grep -vE '^\s*$' | awk '{print strftime("[%H:%M:%S]"), $0; fflush()}' | tail -n 400
+          # googlesource rate-limits anonymous clients (429): keep parallelism low and resume until done
+          ok=0; for try in 1 2 3 4 5 6 7 8; do
+            ~/bin/repo sync -c -j4 --no-tags --no-clone-bundle --retry-fetches=5 2>&1 | grep -vE '^\s*$' | awk '{print strftime("[%H:%M:%S]"), $0; fflush()}' | tail -n 60
+            if [ "${PIPESTATUS[0]}" = 0 ]; then ok=1; break; fi
+            echo "sync attempt $try failed; sleeping 120s"; sleep 120
+          done
+          [ $ok = 1 ] || { echo "SYNC FAILED"; exit 1; }
           du -sh ~/aosp; df -h / | tail -1
       - name: Build hidl-gen with Soong
         if: success()
