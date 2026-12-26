@@ -1,0 +1,27 @@
+name: Verify and stage Beta 6 System
+on:
+  push:
+    branches: [staging/beta6-assets]
+permissions:
+  contents: write
+jobs:
+  stage:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Copy only the verified Settings image to the draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: v0.12-a17-qpr3-beta6-audio
+        run: |
+          set -euo pipefail
+          test "$(gh release view "$TAG" --json isDraft --jq .isDraft)" = true
+          gh release download v0.11-a17-qpr3-beta6-settings-experimental -p system-a17-pixel.img.xz
+          echo "4829417dcaae975a3451253d9b34bbf103884050f5ec89bf4471a53f501425b8  system-a17-pixel.img.xz" | sha256sum -c -
+          xz -dc system-a17-pixel.img.xz > system.img
+          test "$(stat -c %s system.img)" = 5033164800
+          sha256sum system.img
+          debugfs -R 'dump /system/framework/services.jar services.jar' system.img
+          sha256sum services.jar
+          gh release upload "$TAG" system-a17-pixel.img.xz
