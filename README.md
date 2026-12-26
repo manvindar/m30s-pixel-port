@@ -2,20 +2,24 @@
 
 # Galaxy M30s · Android 17 Pixel port
 
-**Android 17 QPR3 Beta 5 · Pixel 9a components · SM-M307F**
+**Android 17 QPR3 Beta 6 · Pixel 9a components · SM-M307F**
 
 [![Release](https://img.shields.io/github/v/release/manvindar/m30s-pixel-port)](https://github.com/manvindar/m30s-pixel-port/releases/latest)
 ![Device](https://img.shields.io/badge/device-SM--M307F-blue)
 ![Status](https://img.shields.io/badge/status-experimental-orange)
 
-[**Download**](https://github.com/manvindar/m30s-pixel-port/releases/tag/v0.10-a17-qpr3-beta5) · [**Install guide**](docs/TWRP-RELEASE.md) · [**Changelog**](CHANGELOG.md) · [**XDA discussion**](https://xdaforums.com/t/rom-17-qpr3-beta-4-unofficial-gsi-sm-m307f-experimental-pixel-port-dp11-261030-003.4808164/)
+[**Download**](https://github.com/manvindar/m30s-pixel-port/releases/tag/v0.12-a17-qpr3-beta6-audio) · [**Install guide**](docs/BETA6-AUDIO-CAMERA.md) · [**Changelog**](CHANGELOG.md) · [**XDA discussion**](https://xdaforums.com/t/rom-17-qpr3-beta-4-unofficial-gsi-sm-m307f-experimental-pixel-port-dp11-261030-003.4808164/)
 
 </div>
 
 > [!WARNING]
 > Experimental ROM for **Samsung Galaxy M30s SM-M307F (Exynos 9611) only**. Beta 5 System was flashed and booted on one phone; the TWRP ZIP installer has not been tested on the phone. SELinux is permissive; encrypted userdata is unsupported. Back up off-device and retain matching stock firmware.
 
-## Current release
+## Beta 6 experimental update
+
+[Bluetooth playback and 48 MP Camera instructions](docs/BETA6-AUDIO-CAMERA.md). Install both add-ons separately.
+
+## Previous Beta 5 release
 
 | Component | Included |
 | :--- | :--- |

@@ -2,6 +2,13 @@
 
 Release changes and verification limits for the Galaxy M30s **SM-M307F** Pixel port. Distribution checks and device testing are recorded separately.
 
+## 2026-12-26 · v0.12-a17-qpr3-beta6-audio
+
+- [Beta 6 installation and test results](docs/BETA6-AUDIO-CAMERA.md)
+- Restored Bluetooth media playback with a VNDK 30 provider and a secondary audio factory.
+- Added Camera2 reconnect handling and a rear 8000 × 6000 JPEG mode.
+- Retained the Beta 6 Settings performance change in the separate System image.
+
 ## 2026-12-03 · v0.10-a17-qpr3-beta5
 
 [v0.10-a17-qpr3-beta5](https://github.com/manvindar/m30s-pixel-port/releases/tag/v0.10-a17-qpr3-beta5), Actions run 46972001155 from `0442c8a`.

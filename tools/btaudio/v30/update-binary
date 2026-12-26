@@ -1,0 +1,64 @@
+#!/sbin/sh
+set -eu
+fd=$2
+zip=$3
+say(){ echo "ui_print $*" >"/proc/self/fd/$fd"; }
+fail(){ say "$*"; exit 1; }
+[ "$(getprop ro.product.device)" = m30s ] || fail "Requires m30s"
+[ -n "$(getprop ro.twrp.version)" ] || fail "Requires TWRP"
+v=/dev/block/by-name/vendor
+[ -b "$v" ] && [ "$(blockdev --getsize64 "$v")" = 629145600 ] || fail "Wrong Vendor partition"
+dev=$(readlink -f "$v")
+if awk -v d="$dev" '$1==d || $2=="/vendor" {found=1} END {exit !found}' /proc/mounts; then fail "Unmount Vendor before installation"; fi
+dir=$(mktemp -d /tmp/m30saudio.XXXXXX)
+mnt=$dir/vendor
+mkdir "$mnt" "$dir/files"
+mounted=0
+written=""
+cleanup(){
+  cd /
+  if [ "$mounted" = 1 ]; then
+    if [ -n "$written" ]; then
+      for f in $written; do rm -f "$mnt/$f"; done
+      sync
+    fi
+    umount "$mnt" || return 1
+  fi
+  rm -rf "$dir/files"
+  rmdir "$mnt" "$dir"
+}
+trap cleanup EXIT
+cd "$dir/files"
+unzip -p "$zip" vendor.sha256 > vendor.sha256
+echo '@MANIFEST@  vendor.sha256' | sha256sum -c - || fail "Invalid file list"
+files=$(awk '{print $2}' vendor.sha256)
+for f in $files; do
+  mkdir -p "$(dirname "$f")"
+  unzip -p "$zip" "vendor/${f#./}" > "$f"
+done
+sha256sum -c vendor.sha256 || fail "Corrupt payload"
+mount -t ext4 -o ro "$v" "$mnt"
+mounted=1
+cd "$mnt"
+echo 'd0bf714d0bde10307d3e6501ed3c29e063a8af9578a0ac406176137210cd90a1  etc/vintf/manifest.xml' | sha256sum -c - || fail "Vendor manifest mismatch"
+if sha256sum -c "$dir/files/vendor.sha256"; then say "Audio already installed"; exit 0; fi
+for f in $files; do
+  [ ! -e "$f" ] && [ ! -L "$f" ] && [ -d "$(dirname "$f")" ] || fail "Unexpected vendor path $f"
+done
+mount -o remount,rw "$v" "$mnt"
+for f in $files; do
+  written="$written $f"
+  cp "$dir/files/$f" "$f"
+  chown 0:0 "$f"
+  case "$f" in
+    ./bin/*) chmod 755 "$f"; label=hal_audio_default_exec;;
+    ./etc/*) chmod 644 "$f"; label=vendor_configs_file;;
+    ./lib64/*) chmod 644 "$f"; label=vendor_file;;
+    *) fail "Unknown file type";;
+  esac
+  chcon "u:object_r:$label:s0" "$f"
+done
+sync
+sha256sum -c "$dir/files/vendor.sha256" || fail "Readback failed"
+written=""
+say "Bluetooth audio installed. Reboot to Android."

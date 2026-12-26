@@ -1,0 +1,6 @@
+9fa87056a53e175dd4e63192d887e521a57fbb818a410a23993cc5ab5e483aec  ./bin/hw/m30s-btaudio
+7fa10b49d2167f641bba2279d1d0c01ad219aa191727aee032951ee949e98c2f  ./etc/init/m30s-btaudio.rc
+ca9380b2d7ac490f6c7aec6c0e499ce71519d54ff88b78316a2c932afb9b373d  ./etc/vintf/manifest/m30s-btaudio.xml
+8f04f00fd8a2b2f88995b4517464f96c173c735c6996d5654ac7c80bfbedbb6d  ./lib64/hw/android.hardware.bluetooth.audio@2.0-impl.so
+ee3b56e4f9290226126ced61ca6e47db4a5a21c7971212df689cf706f5b212ae  ./lib64/hw/audio.bluetooth.default.so
+3c08ea2538ce911d0b220989cab3bc756a6ac83e790f0ad53c6738523968638e  ./lib64/libbluetooth_audio_session.so
