@@ -1,0 +1,6 @@
+service vendor.m30s-btaudio /vendor/bin/hw/m30s-btaudio
+    class hal
+    user audioserver
+    group audio bluetooth
+    interface android.hardware.bluetooth.audio@2.1::IBluetoothAudioProvidersFactory default
+    interface android.hardware.audio@5.0::IDevicesFactory m30s_bluetooth

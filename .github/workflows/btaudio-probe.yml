@@ -46,7 +46,7 @@ jobs:
           done
           [ $ok = 1 ] || { echo "SYNC FAILED"; exit 1; }
           du -sh ~/aosp; df -h / | tail -1
-      - name: Build hidl-gen with Soong
+      - name: Build and verify M30s Bluetooth audio service
         if: success()
         run: |
           cd ~/aosp
@@ -63,14 +63,26 @@ jobs:
           export ALLOW_MISSING_DEPENDENCIES=true
           # trimmed tree lacks trendy_team_* module defs; team: is metadata only
           find . -path ./out -prune -o -name Android.bp -print0 | xargs -0 grep -l 'team: "trendy_team_' 2>/dev/null | xargs -r sed -i '/^ *\(default_\)\?team: "trendy_team_[a-z0-9_]*",\?$/d'
-          m -j4 hidl-gen > /tmp/m.log 2>&1; rc1=$?; echo "m exit=$rc1"; tail -60 /tmp/m.log; df -h / | tail -1
-          ls -l out/host/linux-x86/bin/hidl-gen
-          # provider libraries (same analysis, reused): HIDL bluetooth audio 2.0/2.1 impl
-          m -j4 android.hardware.bluetooth.audio@2.0-impl android.hardware.bluetooth.audio@2.1-impl > /tmp/m2.log 2>&1; rc2=$?; echo "m2 exit=$rc2"; tail -40 /tmp/m2.log
-          mkdir -p ~/out-art; cp -v out/host/linux-x86/bin/hidl-gen ~/out-art/ 2>/dev/null
-          find out/target/product -name 'android.hardware.bluetooth.audio@2.*-impl.so' -o -name 'libbluetooth_audio_session*.so' 2>/dev/null | tee /tmp/found.txt | xargs -r -I{} cp -v --parents {} ~/out-art/
-          cp /tmp/m.log /tmp/m2.log ~/out-art/ 2>/dev/null
-          [ "$rc1" = 0 ] && [ "$rc2" = 0 ] && [ -x out/host/linux-x86/bin/hidl-gen ] || { echo "BUILD FAILED rc1=$rc1 rc2=$rc2"; exit 1; }
+          set -e
+          mkdir -p vendor/m30s/btaudio ~/out-art
+          cp "$GITHUB_WORKSPACE"/tools/btaudio/* vendor/m30s/btaudio/
+          m -j4 m30s-btaudio audio.bluetooth.default android.hardware.bluetooth.audio@2.1-impl libbluetooth_audio_session libbluetooth_audio_session_aidl > ~/out-art/build.log 2>&1 || {
+            tail -100 ~/out-art/build.log
+            exit 1
+          }
+          cd "$ANDROID_PRODUCT_OUT/vendor"
+          for f in bin/hw/m30s-btaudio lib64/hw/audio.bluetooth.default.so lib64/hw/android.hardware.bluetooth.audio@2.1-impl.so lib64/libbluetooth_audio_session.so lib64/libbluetooth_audio_session_aidl.so; do
+            test -s "$f"
+            readelf -h "$f" | grep 'Machine:.*AArch64'
+            readelf -d "$f" > "$HOME/out-art/${f##*/}.dynamic"
+            cp --parents "$f" ~/out-art/
+          done
+          for f in etc/init/m30s-btaudio.rc etc/vintf/manifest/m30s-btaudio.xml; do
+            test -s "$f"
+            cp --parents "$f" ~/out-art/
+          done
+          cd ~/out-art
+          find bin lib64 etc -type f -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS
       - name: Upload artifacts
         if: always()
         uses: actions/upload-artifact@v4
