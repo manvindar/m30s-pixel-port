@@ -5,11 +5,13 @@ WebView and the Pixel config overlays and boot animation. Adapted from the table
 usage: stage_pixel_phone.py FACTORY.zip OUT_DIR [--keys DIR] [--build-tools DIR] [--e2fs DIR] [--images DIR]   (--only TEXT: partial run (repeatable); --images: directory that already holds the unpacked product.img and system_ext.img)
 The apps that need the platform certificate (SystemUI, Settings, launcher) are re-signed with the public AOSP platform test key (the GSI's platform certificate, zipalign first); every other app keeps Google's signature.
 oat/, *.prof and fsverity metadata are left out (compiled for another boot image)."""
-import argparse, glob, os, shutil, subprocess, sys, tempfile, zipfile
+import argparse, glob, os, re, shutil, subprocess, sys, tempfile, zipfile
 HERE = os.path.dirname(os.path.abspath(__file__))
-ap = argparse.ArgumentParser(); ap.add_argument('factory'); ap.add_argument('out'); ap.add_argument('--keys', default=HERE); ap.add_argument('--build-tools'); ap.add_argument('--e2fs'); ap.add_argument('--images'); ap.add_argument('--only', action='append', help='partial run, repeatable: stage just the PKGS/FILES whose destination contains this text (no DIRS, no re-signing), to add apps to an existing stage dir')
+ap = argparse.ArgumentParser(); ap.add_argument('factory'); ap.add_argument('out'); ap.add_argument('--keys', default=HERE); ap.add_argument('--build-tools'); ap.add_argument('--e2fs'); ap.add_argument('--images'); ap.add_argument('--apktool', default=os.environ.get('APKTOOL_JAR'), help='apktool jar (3.0.3), needed to patch Settings in a full run'); ap.add_argument('--only', action='append', help='partial run, repeatable: stage just the PKGS/FILES whose destination contains this text (no DIRS, no re-signing), to add apps to an existing stage dir')
 ap.add_argument('--safety-keys', default=os.environ.get('SAFETY_KEYS'), help='directory containing the official public AOSP SafetyCenter resource test identity')
 a = ap.parse_args()
+if not a.only and not a.apktool:
+    ap.error('--apktool (or APKTOOL_JAR) is required for the Settings developer-options patch')
 if not a.only and not a.safety_keys:
     ap.error('--safety-keys is required for the two M30s compatibility overlays')
 E2 = a.e2fs or next((d for d in ('/opt/homebrew/opt/e2fsprogs/sbin', '/usr/local/opt/e2fsprogs/sbin', '/sbin', '/usr/sbin') if os.path.exists(d + '/debugfs')), '')
@@ -83,6 +85,16 @@ def dump(img, src, dst):
 def rdump(img, src, dst):
     os.makedirs(dst, exist_ok=True)
     r = sh(os.path.join(E2, 'debugfs'), '-R', f'rdump {src} {dst}', img)
+    if not os.path.isdir(os.path.join(dst, os.path.basename(src))):
+        # versioned Pixel app directories (Name_<versioncode>) change between builds: accept exactly one same-name entry with another version, and say so
+        m = re.match(r'^(.*)/([^/]+)_(\d+)$', src)
+        if m:
+            ls = sh(os.path.join(E2, 'debugfs'), '-R', f'ls -p {m.group(1)}', img).stdout
+            names = {x.split('/')[5] for x in ls.splitlines() if x.count('/') >= 6}
+            cand = sorted(n for n in names if re.fullmatch(re.escape(m.group(2)) + r'_\d+', n))
+            assert len(cand) == 1, f'{src} not found in {img}; candidates {cand}'
+            print(f'VERSION-DRIFT {src} -> {m.group(1)}/{cand[0]}'); src = f'{m.group(1)}/{cand[0]}'
+            r = sh(os.path.join(E2, 'debugfs'), '-R', f'rdump {src} {dst}', img)
     inner = os.path.join(dst, os.path.basename(src))                      # rdump creates DST/<basename>
     assert os.path.isdir(inner), f'{src} not found in {img}: {r.stderr[-200:]}'
     for r_, ds, fs in os.walk(inner, topdown=True):
@@ -154,6 +166,8 @@ try:
         subprocess.run([sys.executable, os.path.join(HERE, 'make_precompile_app.py'), os.path.join(out, 'product/app/DisplayExtras/DisplayExtras.apk'), a.keys, BT], check=True, capture_output=True, env=dict(os.environ, APP='display-app'))
     for rel in ([] if a.only else RESIGN):
         f = os.path.join(out, rel)
+        if rel.endswith('SettingsGoogle.apk'):        # Developer options: skip the forced ProcStats reload while PSS profiling is off (fails closed if the upstream method body changed); signed below like every platform app
+            subprocess.run([sys.executable, os.path.join(HERE, 'patch_settings_memusage.py'), f, f + '.patched', a.apktool], check=True); os.replace(f + '.patched', f)
         subprocess.run([os.path.join(BT, 'zipalign'), '-p', '-f', '4', f, f + '.al'], check=True)
         subprocess.run([os.path.join(BT, 'apksigner'), 'sign', '--key', os.path.join(a.keys, 'platform.pk8'), '--cert', os.path.join(a.keys, 'platform.x509.pem'), '--out', f, f + '.al'], check=True, capture_output=True)
         os.remove(f + '.al'); idsig = f + '.idsig'; os.path.exists(idsig) and os.remove(idsig)
