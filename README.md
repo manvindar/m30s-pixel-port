@@ -8,16 +8,16 @@
 ![Device](https://img.shields.io/badge/device-SM--M307F-blue)
 ![Status](https://img.shields.io/badge/status-experimental-orange)
 
-[**Download**](https://github.com/manvindar/m30s-pixel-port/releases/tag/v0.12-a17-qpr3-beta6-audio) · [**Install guide**](docs/BETA6-AUDIO-CAMERA.md) · [**Changelog**](CHANGELOG.md) · [**XDA discussion**](https://xdaforums.com/t/rom-17-qpr3-beta-4-unofficial-gsi-sm-m307f-experimental-pixel-port-dp11-261030-003.4808164/)
+[**Download**](https://github.com/manvindar/m30s-pixel-port/releases/tag/v0.13-a17-qpr3-beta6-camera) · [**Install guide**](docs/BETA6-R13.md) · [**Changelog**](CHANGELOG.md) · [**XDA discussion**](https://xdaforums.com/t/rom-17-qpr3-beta-4-unofficial-gsi-sm-m307f-experimental-pixel-port-dp11-261030-003.4808164/)
 
 </div>
 
 > [!WARNING]
-> Experimental ROM for **Samsung Galaxy M30s SM-M307F (Exynos 9611) only**. Beta 5 System was flashed and booted on one phone; the TWRP ZIP installer has not been tested on the phone. SELinux is permissive; encrypted userdata is unsupported. Back up off-device and retain matching stock firmware.
+> Experimental ROM for **Samsung Galaxy M30s SM-M307F (Exynos 9611) only**. Back up System, Vendor, Boot and personal data off-device. SELinux is permissive. Encrypted userdata is unsupported.
 
-## Beta 6 experimental update
+## Beta 6 r13 experimental update
 
-[Bluetooth playback and 48 MP Camera instructions](docs/BETA6-AUDIO-CAMERA.md). Install both add-ons separately.
+[One TWRP ZIP with the System image, Samsung Camera and Bluetooth media fix](docs/BETA6-R13.md). For existing Beta 6 installations only. Component tests passed on one phone. The complete ZIP has only had host tests. Rear ultrawide is unavailable.
 
 ## Previous Beta 5 release
 

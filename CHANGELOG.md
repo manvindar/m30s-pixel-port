@@ -2,6 +2,12 @@
 
 Release changes and verification limits for the Galaxy M30s **SM-M307F** Pixel port. Distribution checks and device testing are recorded separately.
 
+## 2026-12-26 · v0.13-a17-qpr3-beta6-camera
+
+- [One TWRP ZIP for System, Samsung Camera and Bluetooth audio](docs/BETA6-R13.md).
+- Verified repeat 48 MP capture, in-app Full HD recording, clip review and mode changes on one M30s.
+- Hid the unavailable rear ultrawide lens. Combined recovery installation remains experimental.
+
 ## 2026-12-26 · v0.12-a17-qpr3-beta6-audio
 
 - [Beta 6 installation and test results](docs/BETA6-AUDIO-CAMERA.md)
