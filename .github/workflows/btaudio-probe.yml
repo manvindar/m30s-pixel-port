@@ -51,6 +51,9 @@ jobs:
         run: |
           cd ~/aosp
           set +e
+          rm -rf .repo; df -h / | tail -1   # .repo history not needed for the build; frees ~21 GB
+          sudo swapoff -a 2>/dev/null; sudo fallocate -l 16G /mnt/swapfile && sudo chmod 600 /mnt/swapfile && sudo mkswap /mnt/swapfile >/dev/null && sudo swapon /mnt/swapfile; free -m | head -3
+          ( while true; do echo "[mem $(date +%H:%M)] $(free -m | awk '/Mem:/{print "used="$3" avail="$7}') swap=$(free -m | awk '/Swap:/{print $3}') disk-free=$(df -m / | awk 'NR==2{print $4}')"; sleep 60; done ) &
           source build/envsetup.sh > /tmp/envsetup.log 2>&1; tail -3 /tmp/envsetup.log   # no pipe: a piped source runs in a subshell and loses lunch/m
           ls build/release/release_configs | tr '\n' ' '; echo
           cands=$(ls build/release/release_configs | sed 's/\.textproto$//' | grep -E '^(bp[0-9]+a|baklava|next)' | sort -r)
