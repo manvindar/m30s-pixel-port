@@ -62,7 +62,7 @@ jobs:
           done
           export ALLOW_MISSING_DEPENDENCIES=true
           # trimmed tree lacks trendy_team_* module defs; team: is metadata only
-          find . -path ./out -prune -o -name Android.bp -print0 | xargs -0 grep -l 'team: "trendy_team_' 2>/dev/null | xargs -r sed -i '/^ *team: "trendy_team_[a-z0-9_]*",\?$/d'
+          find . -path ./out -prune -o -name Android.bp -print0 | xargs -0 grep -l 'team: "trendy_team_' 2>/dev/null | xargs -r sed -i '/^ *\(default_\)\?team: "trendy_team_[a-z0-9_]*",\?$/d'
           m -j4 hidl-gen > /tmp/m.log 2>&1; rc1=$?; echo "m exit=$rc1"; tail -60 /tmp/m.log; df -h / | tail -1
           ls -l out/host/linux-x86/bin/hidl-gen
           # provider libraries (same analysis, reused): HIDL bluetooth audio 2.0/2.1 impl
