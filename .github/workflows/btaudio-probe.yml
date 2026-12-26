@@ -31,7 +31,7 @@ jobs:
           python3 - <<'PY'
           import re,xml.etree.ElementTree as ET
           f='.repo/manifests/default.xml'; t=ET.parse(f); r=t.getroot()
-          drop=re.compile(r'^(device/|kernel/(?!configs|prebuilts)|packages/apps/|packages/inputmethods/|packages/wallpapers/|packages/screensavers/|cts|developers/|pdk|external/(chromium|webrtc|tensorflow|tflite)|prebuilts/(android-emulator|fuchsia_sdk|qemu-kernel|gdb|abi-dumps|bazel|cmdline-tools|tools|studio))')
+          drop=re.compile(r'^(device/|kernel/(?!configs|prebuilts)|packages/apps/|packages/services/Car|packages/inputmethods/|packages/wallpapers/|packages/screensavers/|cts|developers/|pdk|external/(chromium|webrtc|tensorflow|tflite)|prebuilts/(android-emulator|fuchsia_sdk|qemu-kernel|gdb|abi-dumps|bazel|cmdline-tools|tools|studio))')
           n=0
           for p in list(r.findall('project')):
               if drop.match(p.get('path') or p.get('name')): r.remove(p); n+=1
