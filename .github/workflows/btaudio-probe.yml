@@ -1,0 +1,92 @@
+name: HAG-60 btaudio AOSP probe
+on:
+  push:
+    branches: [hag60-btaudio]
+    paths: ['.github/workflows/btaudio-probe.yml', 'tools/btaudio/**']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 340
+    steps:
+      - uses: actions/checkout@v4
+      - name: Free disk
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL /usr/local/share/boost /usr/share/swift
+          sudo apt-get clean; df -h / | tail -1
+      - name: Tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq git-core gnupg flex bison build-essential zip curl zlib1g-dev libc6-dev-i386 x11proto-core-dev libx11-dev lib32z1-dev libgl1-mesa-dev libxml2-utils xsltproc unzip fontconfig python3 rsync libncurses6 >/dev/null
+          mkdir -p ~/bin && curl -sfL https://storage.googleapis.com/git-repo-downloads/repo -o ~/bin/repo && chmod +x ~/bin/repo
+      - name: Sync trimmed android16-release (progress logged)
+        timeout-minutes: 100
+        run: |
+          mkdir -p ~/aosp && cd ~/aosp
+          git config --global user.name ci && git config --global user.email ci@example.invalid
+          ~/bin/repo init -u https://android.googlesource.com/platform/manifest -b android16-release --depth=1 --no-tags -g default,-device,-darwin,-mips <<< "n"
+          # drop projects irrelevant to hidl-gen / the audio HAL build (trim list is conservative; Soong runs with ALLOW_MISSING_DEPENDENCIES)
+          python3 - <<'PY'
+          import re,xml.etree.ElementTree as ET
+          f='.repo/manifests/default.xml'; t=ET.parse(f); r=t.getroot()
+          drop=re.compile(r'^(device/|kernel/(?!configs|prebuilts)|packages/apps/|packages/services/Car|packages/inputmethods/|packages/wallpapers/|packages/screensavers/|cts|developers/|pdk|external/(chromium|webrtc|tensorflow|tflite)|prebuilts/(android-emulator|fuchsia_sdk|qemu-kernel|gdb|abi-dumps|bazel|cmdline-tools|tools|studio))')
+          n=0
+          for p in list(r.findall('project')):
+              if drop.match(p.get('path') or p.get('name')): r.remove(p); n+=1
+          t.write(f); print('removed projects:',n,'kept:',len(r.findall('project')))
+          PY
+          ( while true; do sleep 120; echo "[progress $(date -u +%H:%M)] .repo=$(du -sm .repo 2>/dev/null|cut -f1)MB tree=$(du -sm . 2>/dev/null|cut -f1)MB disk-free=$(df -m / | awk 'NR==2{print $4}')MB"; done ) &
+          # googlesource rate-limits anonymous clients (429): keep parallelism low and resume until done
+          ok=0; for try in 1 2 3 4 5 6 7 8; do
+            ~/bin/repo sync -c -j4 --no-tags --no-clone-bundle --retry-fetches=5 2>&1 | grep -vE '^\s*$' | awk '{print strftime("[%H:%M:%S]"), $0; fflush()}' | tail -n 60
+            if [ "${PIPESTATUS[0]}" = 0 ]; then ok=1; break; fi
+            echo "sync attempt $try failed; sleeping 120s"; sleep 120
+          done
+          [ $ok = 1 ] || { echo "SYNC FAILED"; exit 1; }
+          du -sh ~/aosp; df -h / | tail -1
+      - name: Build and verify M30s Bluetooth audio service
+        if: success()
+        run: |
+          cd ~/aosp
+          set +e
+          rm -rf .repo; df -h / | tail -1   # .repo history not needed for the build; frees ~21 GB
+          df -h /mnt | tail -1; sudo swapoff -a 2>/dev/null; for sz in 48G 40G 32G 24G 16G; do sudo rm -f /mnt/swapfile; sudo fallocate -l $sz /mnt/swapfile && sudo chmod 600 /mnt/swapfile && sudo mkswap /mnt/swapfile >/dev/null && sudo swapon /mnt/swapfile && { echo "swap $sz on"; break; }; done; free -m | head -3; sudo sysctl -q vm.swappiness=100
+          ( while true; do echo "[mem $(date +%H:%M)] $(free -m | awk '/Mem:/{print "used="$3" avail="$7}') swap=$(free -m | awk '/Swap:/{print $3}') disk-free=$(df -m / | awk 'NR==2{print $4}')"; sleep 60; done ) &
+          source build/envsetup.sh > /tmp/envsetup.log 2>&1; tail -3 /tmp/envsetup.log   # no pipe: a piped source runs in a subshell and loses lunch/m
+          ls build/release/release_configs | tr '\n' ' '; echo
+          cands=$(ls build/release/release_configs | sed 's/\.textproto$//' | grep -E '^(bp[0-9]+a|baklava|next)' | sort -r)
+          for rc in $cands; do
+            lunch aosp_arm64-$rc-userdebug > /tmp/lunch.log 2>&1 && { echo "lunch ok: $rc"; break; } || { echo "lunch failed: $rc"; tail -3 /tmp/lunch.log; }
+          done
+          export ALLOW_MISSING_DEPENDENCIES=true
+          # trimmed tree lacks trendy_team_* module defs; team: is metadata only
+          find . -path ./out -prune -o -name Android.bp -print0 | xargs -0 grep -l 'team: "trendy_team_' 2>/dev/null | xargs -r sed -i '/^ *\(default_\)\?team: "trendy_team_[a-z0-9_]*",\?$/d'
+          set -e
+          mkdir -p vendor/m30s/btaudio ~/out-art
+          cp "$GITHUB_WORKSPACE"/tools/btaudio/* vendor/m30s/btaudio/
+          m -j4 m30s-btaudio audio.bluetooth.default android.hardware.bluetooth.audio@2.1-impl libbluetooth_audio_session libbluetooth_audio_session_aidl > ~/out-art/build.log 2>&1 || {
+            tail -100 ~/out-art/build.log
+            exit 1
+          }
+          cd "$ANDROID_PRODUCT_OUT/vendor"
+          for f in bin/hw/m30s-btaudio lib64/hw/audio.bluetooth.default.so lib64/hw/android.hardware.bluetooth.audio@2.1-impl.so lib64/libbluetooth_audio_session.so lib64/libbluetooth_audio_session_aidl.so; do
+            test -s "$f"
+            readelf -h "$f" | grep 'Machine:.*AArch64'
+            readelf -d "$f" > "$HOME/out-art/${f##*/}.dynamic"
+            cp --parents "$f" ~/out-art/
+          done
+          for f in etc/init/m30s-btaudio.rc etc/vintf/manifest/m30s-btaudio.xml; do
+            test -s "$f"
+            cp --parents "$f" ~/out-art/
+          done
+          cd ~/out-art
+          find bin lib64 etc -type f -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS
+      - name: Upload artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: btaudio-probe-out
+          path: ~/out-art
+          if-no-files-found: warn
