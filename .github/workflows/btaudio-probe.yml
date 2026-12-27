@@ -71,7 +71,7 @@ jobs:
             tail -100 ~/out-art/build.log
             exit 1
           }
-          cd "$ANDROID_PRODUCT_OUT/vendor"
+          cd "$(echo $OUT_DIR/target/product/*)/vendor"
           for f in bin/hw/m30s-btaudio lib64/hw/audio.bluetooth.default.so lib64/hw/android.hardware.bluetooth.audio@2.1-impl.so lib64/libbluetooth_audio_session.so lib64/libbluetooth_audio_session_aidl.so; do
             test -s "$f"
             readelf -h "$f" | grep 'Machine:.*AArch64'
