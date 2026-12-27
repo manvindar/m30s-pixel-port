@@ -61,6 +61,7 @@ jobs:
             lunch aosp_arm64-$rc-userdebug > /tmp/lunch.log 2>&1 && { echo "lunch ok: $rc"; break; } || { echo "lunch failed: $rc"; tail -3 /tmp/lunch.log; }
           done
           export ALLOW_MISSING_DEPENDENCIES=true
+          sudo mkdir -p /mnt/aosp-out; sudo chown $(id -u):$(id -g) /mnt/aosp-out; export OUT_DIR=/mnt/aosp-out  # / has ~4GB free; out/ filled it
           # trimmed tree lacks trendy_team_* module defs; team: is metadata only
           find . -path ./out -prune -o -name Android.bp -print0 | xargs -0 grep -l 'team: "trendy_team_' 2>/dev/null | xargs -r sed -i '/^ *\(default_\)\?team: "trendy_team_[a-z0-9_]*",\?$/d'
           set -e
